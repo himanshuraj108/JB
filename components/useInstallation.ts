@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Locale } from "@/lib/languages";
 import {
   detectInstall,
   readChoice,
@@ -15,6 +16,7 @@ export function useInstallation() {
   const [entry, setEntry] = useState<EntryChoice | "checking" | "choose">(
     "checking",
   );
+  const [welcomeLocale, setWelcomeLocale] = useState<Locale>("en-IN");
   const [offlineReady, setOfflineReady] = useState(false);
   const [canPrompt, setCanPrompt] = useState(false);
   const [pending, setPending] = useState(false);
@@ -32,6 +34,7 @@ export function useInstallation() {
 
   useEffect(() => {
     const nav = navigator as AppNavigator;
+    if (/^hi\b/i.test(nav.language)) setWelcomeLocale("hi-IN");
     const mode = window.matchMedia?.("(display-mode: standalone)");
     const standalone = () => mode?.matches || nav.standalone;
     let checking = true;
@@ -131,6 +134,8 @@ export function useInstallation() {
     canPrompt,
     pending,
     install,
+    welcomeLocale,
+    setWelcomeLocale,
     continueInBrowser: () => enter("browser"),
   };
 }

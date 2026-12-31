@@ -154,6 +154,80 @@ test("A new visitor must decide first. Browser choice survives a reload and Sett
   assert.doesNotMatch(page(), /Install app/);
 });
 
+test("Browser users can install from the language screen without having to choose a language", async () => {
+  await press("हिंदी");
+  await press("ब्राउज़र में जारी रखें");
+  assert.ok(el(".welcome"));
+  await press("ऐप इंस्टॉल करें", ".welcome");
+  assert.match(el("dialog").textContent, /होम स्क्रीन पर जोड़ें/);
+  await press("वापस जाएँ", "dialog");
+  assert.ok(!el("dialog"));
+  let calls = 0;
+  await offerInstall(async () => {
+    calls++;
+    return { outcome: "accepted" };
+  });
+  await press("ऐप इंस्टॉल करें", ".welcome");
+  assert.equal(calls, 1);
+  assert.ok(el(".welcome"));
+  assert.ok(!el(".browser-install"));
+  await press("English");
+  assert.ok(el(".dashboard"));
+  assert.ok(!el(".browser-install"));
+});
+
+test("Mobile and desktop Home offer direct installation, support cancellation and hide after acceptance", async () => {
+  await press("Continue in browser");
+  await press("English");
+  await unmount();
+  await mount();
+  assert.ok(button("Install app", ".mobile-brand"));
+  assert.ok(button("Install app", ".desktop-header"));
+  let calls = 0;
+  await offerInstall(async () => {
+    calls++;
+    return { outcome: "dismissed" };
+  });
+  await press("Install app", ".mobile-brand");
+  assert.equal(calls, 1);
+  assert.ok(el(".dashboard"));
+  assert.match(page(), /Installation cancelled/);
+  assert.ok(button("Install app", ".mobile-brand"));
+  await offerInstall(async () => {
+    calls++;
+    return { outcome: "accepted" };
+  });
+  await press("Install app", ".desktop-header");
+  assert.equal(calls, 2);
+  assert.ok(el(".dashboard"));
+  assert.ok(!el(".browser-install"));
+  await press("Settings", ".mobile-nav");
+  assert.doesNotMatch(page(), /Install app/);
+});
+
+test("Home offers manual instructions in place and an external installation closes the guide", async () => {
+  await press("Continue in browser");
+  await press("हिंदी");
+  await press("ऐप इंस्टॉल करें", ".mobile-brand");
+  assert.ok(el("dialog .install-steps"));
+  assert.ok(el(".dashboard"));
+  await press("वापस जाएँ", "dialog");
+  assert.ok(!el("dialog"));
+  await press("ऐप इंस्टॉल करें", ".desktop-header");
+  assert.ok(el("dialog .install-steps"));
+  await act(async () => {
+    window.dispatchEvent(new Event("appinstalled"));
+  });
+  assert.ok(!el("dialog, .browser-install"));
+  assert.ok(el(".dashboard"));
+  await press("सेटिंग्स", ".mobile-nav");
+  assert.doesNotMatch(page(), /ऐप इंस्टॉल करें/);
+  await press("होम", ".mobile-nav");
+  await offerInstall(async () => ({ outcome: "dismissed" }));
+  assert.ok(button("ऐप इंस्टॉल करें", ".mobile-brand"));
+  assert.ok(!el("dialog"));
+});
+
 test("A dismissed prompt is consumed once. A fresh offer can finish through userChoice", async () => {
   let calls = 0;
   await offerInstall(async () => {
@@ -229,8 +303,10 @@ test("Standalone display and iOS home screen launches skip the choice without a 
       matches: !ios && query === "(display-mode: standalone)",
     });
     await mount();
+    assert.ok(!el(".browser-install"));
     if (!ios) await press("English");
     assert.ok(el(".shell"));
+    assert.ok(!el(".browser-install"));
     await press("Settings", ".mobile-nav");
     assert.doesNotMatch(page(), /Install app/);
   }

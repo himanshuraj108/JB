@@ -333,3 +333,74 @@
     margin-top: 22px;
   }
 }
+
+/* A single-tap shortcut stays in the header for browser users. */
+.browser-install {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: 12px;
+  background: white;
+  color: var(--brand);
+  font-weight: 700;
+  font-size: 0.94rem;
+  line-height: 1.25;
+}
+.browser-install:hover {
+  background: var(--tint);
+}
+.cover-content .browser-install {
+  margin-top: 20px;
+}
+.cover-content .browser-install svg {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.mobile-brand:has(.browser-install) {
+  gap: clamp(8px, 3vw, 18px);
+}
+.mobile-brand:has(.browser-install) .wordmark {
+  min-width: 0;
+  margin-right: auto;
+}
+.mobile-brand .browser-install {
+  flex: none;
+  padding-inline: clamp(10px, 3vw, 15px);
+  font-size: 0.875rem;
+}
+.desktop-header .browser-install {
+  background: var(--brand);
+  color: white;
+  min-height: 44px;
+}
+.desktop-header .browser-install:hover {
+  background: #352ab6;
+}
+.desktop-header > div:has(.browser-install) .main-nav {
+  margin-inline: auto;
+}
+@media (max-width: 374px) {
+  .mobile-brand:has(.browser-install) > button:last-child svg {
+    display: none;
+  }
+  .mobile-brand .browser-install {
+    gap: 4px;
+    font-size: 0.83rem;
+  }
+}
+@media (max-width: 819px) {
+  .cover:has(.browser-install) {
+    padding-top: calc(20px + var(--top));
+    padding-bottom: 40px;
+  }
+  .cover-content:has(.browser-install) h1 img {
+    max-width: 290px;
+  }
+  .cover-content .browser-install {
+    margin-top: 12px;
+  }
+}

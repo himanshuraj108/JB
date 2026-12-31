@@ -2,7 +2,7 @@
 
 JebBoli · जेब बोली
 
-**Version 1.2.0** · English and Hindi · India
+**Version 1.2.1** · English and Hindi · India
 
 JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
 
@@ -13,7 +13,7 @@ A mobile-first personal income and expense ledger for India. The app uses Next.j
 Choose **Install app** or **Continue in browser** before opening the ledger. Use the language button to switch the welcome page between English and हिंदी. The app still asks new users to choose their ledger language after this step. Existing users keep their entries and saved language.
 
 - **Install app** opens the browser’s installation dialog when available. Cancelling keeps you on the first screen. If the browser needs manual installation, follow the instructions and launch JebBoli from the new icon.
-- **Continue in browser** opens JebBoli immediately. You can return to **Settings → Install app** or **सेटिंग्स → ऐप इंस्टॉल करें** at any time in the browser.
+- **Continue in browser** opens JebBoli immediately. Tap **Install app** or **ऐप इंस्टॉल करें** on the language screen or beside the logo on Home. The button opens the native prompt or installation steps on the current screen. You can also use **Settings → Install app** or **सेटिंग्स → ऐप इंस्टॉल करें**.
 - Opening the installed app skips this screen and hides the install option. Supported browsers also check whether JebBoli is already installed. A new browser installation offer restores the option after uninstalling.
 - The first-visit choice is saved separately in local storage for this site and browser profile. If storage is blocked, you may need to choose again on your next visit. No ledger entries are stored in this preference.
 

@@ -42,7 +42,8 @@ export type Screen =
   | "privacy"
   | "backup"
   | "install";
-export type Panel = "language" | "consent" | "voiceError" | null;
+export type Panel =
+  "installHelp" | "language" | "consent" | "voiceError" | null;
 export type LedgerUI = State & {
   locale: Locale;
   hi: boolean;

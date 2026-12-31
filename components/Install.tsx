@@ -16,7 +16,7 @@ import { label, type Locale } from "@/lib/languages";
 import { Action, Head, useUI } from "./ui";
 import type { Installation } from "./useInstallation";
 
-function Guide({ locale }: { locale: Locale }) {
+export function InstallGuide({ locale }: { locale: Locale }) {
   const t = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
   const ios =
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -66,18 +66,53 @@ function Guide({ locale }: { locale: Locale }) {
           t("Open JebBoli from its new icon.", "नए आइकन से जेब बोली खोलें।"),
         ];
   return (
-    <ol className="install-steps">
-      {steps.map((step, i) => (
-        <li key={i}>
-          <span aria-hidden>{i + 1}</span>
-          {step}
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol className="install-steps">
+        {steps.map((step, i) => (
+          <li key={i}>
+            <span aria-hidden>{i + 1}</span>
+            {step}
+          </li>
+        ))}
+      </ol>
+      <small className="mt-4 text-left">
+        {t(
+          "No install option? You can still use JebBoli in your browser.",
+          "इंस्टॉल का विकल्प नहीं दिखा? आप ब्राउज़र में भी जेब बोली चला सकते हैं।",
+        )}
+      </small>
+    </>
   );
 }
 
 type Props = { installation: Installation };
+
+export function BrowserInstallButton({ installation }: Props) {
+  const { busy, l, t, locale, notify, panel, stopAudio } = useUI();
+  if (installation.entry !== "browser") return null;
+
+  async function requestInstall() {
+    stopAudio();
+    const result = await installation.install();
+    if (result === "manual") panel("installHelp");
+    if (result === "dismissed")
+      notify(t("Installation cancelled.", "इंस्टॉलेशन रद्द हो गया।"));
+  }
+
+  return (
+    <button
+      type="button"
+      className="browser-install"
+      lang={locale}
+      disabled={busy || installation.pending}
+      aria-busy={installation.pending}
+      onClick={requestInstall}
+    >
+      <Download size={17} aria-hidden />
+      {l("install")}
+    </button>
+  );
+}
 
 function InstallOptions({
   installation,
@@ -115,15 +150,7 @@ function InstallOptions({
           </p>
         )}
         {manual ? (
-          <>
-            <Guide locale={locale} />
-            <small className="mt-4 text-left">
-              {t(
-                "No install option? You can still use JebBoli in your browser.",
-                "इंस्टॉल का विकल्प नहीं दिखा? आप ब्राउज़र में भी जेब बोली चला सकते हैं।",
-              )}
-            </small>
-          </>
+          <InstallGuide locale={locale} />
         ) : (
           <p className="install-intro">
             {t(
@@ -166,8 +193,8 @@ function InstallOptions({
           ) : (
             <small>
               {t(
-                "You can install later from Settings.",
-                "आप बाद में सेटिंग्स से भी ऐप इंस्टॉल कर सकते हैं।",
+                "You can install later from Home or Settings.",
+                "बाद में होम या सेटिंग्स से भी इंस्टॉल कर सकते हैं।",
               )}
             </small>
           ))}
@@ -201,8 +228,8 @@ function HomeScreen({ name }: { name: string }) {
 }
 
 export function InstallWelcome({ installation }: Props) {
-  const [hi, setHi] = useState(() => /^hi\b/i.test(navigator.language));
-  const locale = hi ? "hi-IN" : "en-IN";
+  const locale = installation.welcomeLocale;
+  const hi = locale === "hi-IN";
   const name = label(locale, "app");
   return (
     <main className="install-start" lang={locale}>
@@ -217,7 +244,9 @@ export function InstallWelcome({ installation }: Props) {
           <button
             type="button"
             lang={hi ? "en-IN" : "hi-IN"}
-            onClick={() => setHi(!hi)}
+            onClick={() =>
+              installation.setWelcomeLocale(hi ? "en-IN" : "hi-IN")
+            }
           >
             <Languages size={18} aria-hidden />
             {hi ? "English" : "हिंदी"}

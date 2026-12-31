@@ -1,4 +1,13 @@
-# JebBoli 1.2.0 verification
+# JebBoli 1.2.1 verification
+
+31 December 2026 · Node.js 24.24.0 · npm 11.21.3
+
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed with 81 application tests and 7 export tests. No tests failed or were skipped.
+
+- After choosing **Continue in browser**, the language chooser and Home provide a direct installation button. Tests simulate acceptance, cancellation, retry, installation from the browser menu and reopening in standalone mode. The manual guide closes without navigating away from Home.
+- The local Chrome preview showed the Hindi and English Home controls at 320, 360, 390 and 820 CSS pixels wide. The Hindi instructions opened and closed on Home. Native installation on physical phones remains a device check.
+
+## Previous verification for 1.2.0
 
 31 December 2026 · Node.js 24.24.0 · npm 11.21.3
 

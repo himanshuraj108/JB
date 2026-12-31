@@ -51,10 +51,15 @@ import { Home, History, Reports, Saved, type BookFilter } from "./Overview";
 import { Editor, Review, Details, type Draft, type FormState } from "./Entries";
 import { VoiceError, Consent, Listening, Answer } from "./Voice";
 import { Settings, Privacy, Backup, Help } from "./Preferences";
-import { InstallPage, InstallWelcome } from "./Install";
+import {
+  BrowserInstallButton,
+  InstallGuide,
+  InstallPage,
+  InstallWelcome,
+} from "./Install";
 import { useInstallation, type Installation } from "./useInstallation";
 
-function Choose() {
+function Choose({ installButton }: { installButton: React.ReactNode }) {
   const { update, busy, say } = useUI();
   return (
     <main className="welcome">
@@ -68,6 +73,7 @@ function Choose() {
               alt="JebBoli · जेब बोली"
             />
           </h1>
+          {installButton}
         </div>
       </div>
       <section className="language-choice">
@@ -165,7 +171,7 @@ function Ledger({ installation }: { installation: Installation }) {
     audioId = useRef(0);
   const reviewDay = useRef("");
   const refreshQueued = useRef(false);
-  const locale = data?.profile.locale ?? "en-IN",
+  const locale = data?.profile.locale ?? installation.welcomeLocale,
     hi = locale === "hi-IN";
   const t = (en: string, hindi: string) => (hi ? hindi : en);
   const l = (key: MessageKey) => label(locale, key);
@@ -422,6 +428,10 @@ function Ledger({ installation }: { installation: Installation }) {
       window.removeEventListener("popstate", pop);
     };
   }, []);
+  useEffect(() => {
+    if (installation.entry === "installed" && panel === "installHelp")
+      setPanel(null);
+  }, [installation.entry, panel]);
   useEffect(() => {
     window.scrollTo(0, 0);
     const heading = document.querySelector<HTMLElement>("h1");
@@ -709,6 +719,7 @@ function Ledger({ installation }: { installation: Installation }) {
     detail,
     acceptText,
   };
+  const installButton = <BrowserInstallButton installation={installation} />;
   const mainTabs = ["home", "history", "reports", "settings"].includes(screen);
   const activeTab = mainTabs
     ? screen
@@ -791,13 +802,13 @@ function Ledger({ installation }: { installation: Installation }) {
       case "answer":
         return <Answer field={query} />;
       default:
-        return <Home />;
+        return <Home installButton={installButton} />;
     }
   }
   return (
     <Context.Provider value={ui}>
       {!data.profile.locale ? (
-        <Choose />
+        <Choose installButton={installButton} />
       ) : (
         <div className={"shell " + (mainTabs ? "has-tabs" : "")}>
           <header className="desktop-header" inert={busy}>
@@ -806,6 +817,7 @@ function Ledger({ installation }: { installation: Installation }) {
                 <Brand />
               </button>
               <Navigation active={activeTab} />
+              {screen === "home" && installButton}
               <Switcher />
             </div>
           </header>
@@ -816,6 +828,20 @@ function Ledger({ installation }: { installation: Installation }) {
             </div>
           )}
         </div>
+      )}
+      {panel === "installHelp" && installation.entry === "browser" && (
+        <Sheet title={l("install")} close={() => openPanel(null)}>
+          <div lang={locale}>
+            <InstallGuide locale={locale} />
+            <Action
+              className="mt-6"
+              tone="line"
+              onClick={() => openPanel(null)}
+            >
+              {l("back")}
+            </Action>
+          </div>
+        </Sheet>
       )}
       {panel === "language" && (
         <Sheet title={l("language")} close={() => openPanel(null)}>
