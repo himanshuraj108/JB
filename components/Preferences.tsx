@@ -38,13 +38,7 @@ import {
   Read,
   useUI,
 } from "./ui";
-export function Settings({
-  installed,
-  offlineReady,
-}: {
-  installed: boolean;
-  offlineReady: boolean;
-}) {
+export function Settings({ offlineReady }: { offlineReady: boolean }) {
   const {
     l,
     t,
@@ -89,13 +83,6 @@ export function Settings({
           />
         }
       />
-      {!installed && (
-        <SelectRow
-          icon={Download}
-          label={l("install")}
-          action={() => go("install")}
-        />
-      )}
       <SelectRow
         icon={Languages}
         label={l("language")}
@@ -131,7 +118,7 @@ export function Settings({
         </Notice>
       </div>
       <p className="mt-6 text-sm text-center">
-        {l("app")} · {l("version")} 1.2.2
+        {l("app")} · {l("version")} 1.3.0
         {offlineReady && <span className="block mt-1">{l("ready")}</span>}
       </p>
       {erase && (

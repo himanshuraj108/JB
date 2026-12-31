@@ -40,10 +40,8 @@ export type Screen =
   | "answer"
   | "help"
   | "privacy"
-  | "backup"
-  | "install";
-export type Panel =
-  "installHelp" | "language" | "consent" | "voiceError" | null;
+  | "backup";
+export type Panel = "language" | "consent" | "voiceError" | null;
 export type LedgerUI = State & {
   locale: Locale;
   hi: boolean;

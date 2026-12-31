@@ -99,6 +99,32 @@ async function unmount() {
     app.unmount();
   });
 }
+const chromeDesktop = "Mozilla/5.0 Chrome/142.0.0.0 Safari/537.36";
+const chromeAndroid =
+  "Mozilla/5.0 (Linux; Android 15) Chrome/142.0.0.0 Mobile Safari/537.36";
+function userAgent(value) {
+  Object.defineProperty(navigator, "userAgent", { configurable: true, value });
+}
+
+let display;
+async function setStandalone(matches = true) {
+  await act(async () => {
+    display.matches = matches;
+    display.dispatchEvent(new Event("change"));
+  });
+  await settle();
+}
+async function reopenAs(ua) {
+  await unmount();
+  userAgent(ua);
+  await mount();
+}
+function locked() {
+  assert.ok(el(".install-start"));
+  assert.ok(!el(".shell, .welcome, .balance-amount, .dock"));
+  assert.doesNotMatch(page(), /Continue in browser|ब्राउज़र में जारी रखें/);
+}
+
 beforeEach(async () => {
   const { profile } = await initialize();
   await reset(profile.epoch);
@@ -107,12 +133,19 @@ beforeEach(async () => {
     value: true,
   });
   window.localStorage.clear();
-  delete window.matchMedia;
+  history.replaceState(null, "", "/");
+  delete document.referrer;
+  display = new window.EventTarget();
+  display.matches = false;
+  window.matchMedia = (query) =>
+    query === "(display-mode: standalone)" ? display : { matches: false };
+  delete navigator.userAgentData;
+  delete navigator.clipboard;
   delete navigator.standalone;
   delete navigator.install;
   delete navigator.getInstalledRelatedApps;
   delete navigator.language;
-  delete navigator.userAgent;
+  userAgent(chromeDesktop);
   delete window.SpeechRecognition;
   await mount();
 });
@@ -129,7 +162,7 @@ async function offerInstall(prompt, userChoice) {
   assert.ok(event.defaultPrevented);
 }
 
-test("The logo is just the mark in both languages and remains accessible", async () => {
+test("Only the mark appears on installation, language selection and Home", async () => {
   const light = "/icons/ledger-light.svg",
     regular = "/icons/ledger.svg";
   assert.equal(el(".install-cover header img").getAttribute("src"), light);
@@ -137,114 +170,61 @@ test("The logo is just the mark in both languages and remains accessible", async
   assert.equal(el(".phone-app").textContent.trim(), "");
   await press("हिंदी");
   assert.equal(el(".install-cover header img").alt, "जेब बोली");
-  await press("ब्राउज़र में जारी रखें");
+  locked();
+  await setStandalone();
   assert.equal(el(".cover-content h1 img").getAttribute("src"), light);
   await press("English");
   assert.equal(el(".mobile-brand img").getAttribute("src"), light);
   assert.equal(el(".desktop-header img").getAttribute("src"), regular);
   assert.equal(el(".desktop-header img").alt, "JebBoli");
   await press("Settings", ".mobile-nav");
-  await press("Install app");
-  assert.equal(el("main img").getAttribute("src"), regular);
+  assert.doesNotMatch(page(), /Install app/);
 });
 
-test("A new visitor must decide first. Browser choice survives a reload and Settings offers installation", async () => {
-  assert.ok(el(".install-start"));
-  assert.ok(!el(".welcome, .shell"));
-  assert.equal(window.localStorage.length, 0);
+test("Chrome only offers installation. Back, reload, old choices and URL flags keep the tab locked", async () => {
+  locked();
   await press("Install app");
-  assert.ok(el(".install-steps"));
-  assert.ok(!el(".welcome, .shell"));
+  assert.match(page(), /Chrome’s address bar/);
   await press("Back");
-  assert.ok(!el(".install-steps"));
-  await press("Continue in browser");
-  await press("English");
-  await unmount();
-  await mount();
-  assert.ok(el(".shell"));
-  assert.ok(!el(".install-start"));
-  await press("Settings", ".mobile-nav");
-  await press("Install app");
-  assert.ok(el(".install-steps"));
+  for (const choice of ["browser", "installed"]) {
+    await unmount();
+    history.replaceState(null, "", "/?source=pwa&installed=1#standalone");
+    window.localStorage.setItem("jebboli.entry.v1", choice);
+    await mount();
+    window.dispatchEvent(
+      new window.StorageEvent("storage", {
+        key: "jebboli.entry.v1",
+        newValue: choice,
+      }),
+    );
+    locked();
+    assert.ok(button("Install app"));
+  }
+});
+
+test("An accepted offer, appinstalled and another tab's storage event never open the browser ledger", async () => {
   await offerInstall(async () => ({ outcome: "accepted" }));
   await press("Install app");
-  assert.match(page(), /JebBoli is installed/);
-  await press("Back to settings");
-  assert.doesNotMatch(page(), /Install app/);
-});
-
-test("Browser users can install from the language screen without having to choose a language", async () => {
-  await press("हिंदी");
-  await press("ब्राउज़र में जारी रखें");
-  assert.ok(el(".welcome"));
-  await press("ऐप इंस्टॉल करें", ".welcome");
-  assert.match(el("dialog").textContent, /होम स्क्रीन पर जोड़ें/);
-  await press("वापस जाएँ", "dialog");
-  assert.ok(!el("dialog"));
-  let calls = 0;
-  await offerInstall(async () => {
-    calls++;
-    return { outcome: "accepted" };
-  });
-  await press("ऐप इंस्टॉल करें", ".welcome");
-  assert.equal(calls, 1);
-  assert.ok(el(".welcome"));
-  assert.ok(!el(".browser-install"));
-  await press("English");
-  assert.ok(el(".dashboard"));
-  assert.ok(!el(".browser-install"));
-});
-
-test("Mobile and desktop Home offer direct installation, support cancellation and hide after acceptance", async () => {
-  await press("Continue in browser");
-  await press("English");
-  await unmount();
-  await mount();
-  assert.ok(button("Install app", ".mobile-brand"));
-  assert.ok(button("Install app", ".desktop-header"));
-  let calls = 0;
-  await offerInstall(async () => {
-    calls++;
-    return { outcome: "dismissed" };
-  });
-  await press("Install app", ".mobile-brand");
-  assert.equal(calls, 1);
-  assert.ok(el(".dashboard"));
-  assert.match(page(), /Installation cancelled/);
-  assert.ok(button("Install app", ".mobile-brand"));
-  await offerInstall(async () => {
-    calls++;
-    return { outcome: "accepted" };
-  });
-  await press("Install app", ".desktop-header");
-  assert.equal(calls, 2);
-  assert.ok(el(".dashboard"));
-  assert.ok(!el(".browser-install"));
-  await press("Settings", ".mobile-nav");
-  assert.doesNotMatch(page(), /Install app/);
-});
-
-test("Home offers manual instructions in place and an external installation closes the guide", async () => {
-  await press("Continue in browser");
-  await press("हिंदी");
-  await press("ऐप इंस्टॉल करें", ".mobile-brand");
-  assert.ok(el("dialog .install-steps"));
-  assert.ok(el(".dashboard"));
-  await press("वापस जाएँ", "dialog");
-  assert.ok(!el("dialog"));
-  await press("ऐप इंस्टॉल करें", ".desktop-header");
-  assert.ok(el("dialog .install-steps"));
+  locked();
+  assert.match(page(), /Open JebBoli from your apps list/);
   await act(async () => {
     window.dispatchEvent(new Event("appinstalled"));
+    window.dispatchEvent(
+      new window.StorageEvent("storage", {
+        key: "jebboli.entry.v1",
+        newValue: "installed",
+      }),
+    );
   });
-  assert.ok(!el("dialog, .browser-install"));
-  assert.ok(el(".dashboard"));
-  await press("सेटिंग्स", ".mobile-nav");
-  assert.doesNotMatch(page(), /ऐप इंस्टॉल करें/);
-  await press("होम", ".mobile-nav");
-  await offerInstall(async () => ({ outcome: "dismissed" }));
-  assert.ok(button("ऐप इंस्टॉल करें", ".mobile-brand"));
-  assert.ok(!el("dialog"));
+  locked();
+  await press("Can’t find the icon?");
+  assert.ok(el(".install-steps"));
+  await press("Back");
+  locked();
+  await setStandalone();
+  assert.ok(el(".welcome"));
+  await setStandalone(false);
+  locked();
 });
 
 test("A dismissed prompt is consumed once. A fresh offer can finish through userChoice", async () => {
@@ -262,7 +242,7 @@ test("A dismissed prompt is consumed once. A fresh offer can finish through user
   });
   await settle();
   assert.match(page(), /Installation cancelled/);
-  assert.ok(!el(".welcome, .shell"));
+  locked();
   assert.equal(window.localStorage.length, 0);
   await press("Install app");
   assert.equal(calls, 1);
@@ -272,17 +252,13 @@ test("A dismissed prompt is consumed once. A fresh offer can finish through user
     Promise.resolve({ outcome: "accepted" }),
   );
   await press("Install app");
-  assert.ok(el(".welcome"));
-  await press("English");
-  await unmount();
-  await mount();
-  await press("Settings", ".mobile-nav");
-  assert.doesNotMatch(page(), /Install app/);
+  assert.match(page(), /Open JebBoli from your apps list/);
+  locked();
   await offerInstall(async () => ({ outcome: "dismissed" }));
   assert.ok(button("Install app"));
 });
 
-test("A prompt received before hydration stays available after continuing in the browser", async () => {
+test("A prompt before hydration is captured and runs only after the install tap", async () => {
   await unmount();
   await import("../instrumentation-client.ts");
   let calls = 0;
@@ -291,61 +267,55 @@ test("A prompt received before hydration stays available after continuing in the
     return { outcome: "accepted" };
   });
   await mount();
-  await press("Continue in browser");
-  await press("English");
-  await press("Settings", ".mobile-nav");
-  await press("Install app");
   assert.equal(calls, 0);
   await press("Install app");
   assert.equal(calls, 1);
-  assert.match(page(), /JebBoli is installed/);
+  assert.match(page(), /Open JebBoli/);
+  locked();
 });
 
-test("Installation from the browser menu opens the app and hides the Settings offer", async () => {
+test("Menu installation replaces manual instructions with a launch hint until app launch", async () => {
   await press("Install app");
-  await act(async () => {
-    window.dispatchEvent(new Event("appinstalled"));
-  });
-  await settle();
+  await act(async () => window.dispatchEvent(new Event("appinstalled")));
+  locked();
+  assert.match(page(), /Open JebBoli/);
+  assert.ok(!el(".install-steps"));
+  await setStandalone();
+  assert.ok(el(".welcome"));
+});
+
+test("A standalone launch works without saved flags. iOS app mode works without a Chrome user agent", async () => {
+  await unmount();
+  display.matches = true;
+  await mount();
   assert.ok(el(".welcome"));
   await press("English");
+  await unmount();
+  delete window.matchMedia;
+  navigator.standalone = true;
+  userAgent("Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148");
+  await mount();
+  assert.ok(el(".shell"));
   await press("Settings", ".mobile-nav");
   assert.doesNotMatch(page(), /Install app/);
+  navigator.standalone = false;
+  await act(async () => window.dispatchEvent(new Event("pageshow")));
+  locked();
 });
 
-test("Standalone display and iOS home screen launches skip the choice without a saved preference", async () => {
-  for (const ios of [false, true]) {
-    await unmount();
-    window.localStorage.clear();
-    navigator.standalone = ios;
-    window.matchMedia = (query) => ({
-      matches: !ios && query === "(display-mode: standalone)",
-    });
-    await mount();
-    assert.ok(!el(".browser-install"));
-    if (!ios) await press("English");
-    assert.ok(el(".shell"));
-    assert.ok(!el(".browser-install"));
-    await press("Settings", ".mobile-nav");
-    assert.doesNotMatch(page(), /Install app/);
-  }
-});
-
-test("A matching installed web app bypasses the gate. A later uninstall restores the Settings option", async () => {
+test("Detection of our manifest only suggests launching the icon. Uninstall restores the offer", async () => {
   await unmount();
   navigator.getInstalledRelatedApps = async () => [
     { platform: "webapp", url: "https://ledger.test/manifest.webmanifest" },
   ];
   await mount();
-  assert.ok(el(".welcome"));
-  await press("English");
-  await press("Settings", ".mobile-nav");
-  assert.doesNotMatch(page(), /Install app/);
+  locked();
+  assert.match(page(), /Open JebBoli/);
   await unmount();
   navigator.getInstalledRelatedApps = async () => [];
   await mount();
-  await press("Settings", ".mobile-nav");
   assert.ok(button("Install app"));
+  locked();
 });
 
 test("Unrelated applications and blocked detection cannot grant access", async () => {
@@ -381,46 +351,151 @@ test("A late install detection result cannot override newer browser events", asy
   assert.match(page(), /Installation cancelled/);
 });
 
-test("Hindi iPhone instructions and later installation from Hindi Settings", async () => {
-  Object.defineProperty(navigator, "userAgent", {
-    configurable: true,
-    value: "iPhone",
-  });
+test("Android Instagram, YouTube, other in-app browsers and Edge only show a same-site Chrome handoff", async () => {
+  const expected =
+    "intent://ledger.test/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fledger.test%2F%3Fchrome%3Dhelp;end";
+  history.replaceState(
+    null,
+    "",
+    "/?fbclid=private&next=https://other.test/#Intent;package=com.other;end",
+  );
+  for (const ua of [
+    chromeAndroid + " Instagram 395.0",
+    chromeAndroid + " YouTube/20.17",
+    "Android; wv) Version/4.0 Chrome/131.0.0.0",
+    chromeAndroid + " [FBAN/FB4A;FBAV/2]",
+    chromeAndroid + " EdgA/134",
+    chromeAndroid + " SamsungBrowser/26",
+    "Android Firefox/134.0",
+  ]) {
+    await reopenAs(ua);
+    locked();
+    assert.equal(el("a").textContent.trim(), "Open in Chrome");
+    assert.equal(el("a").getAttribute("href"), expected);
+    assert.doesNotMatch(page(), /Install app|private|other\.test/);
+    assert.match(window.location.search, /fbclid/);
+  }
+  await offerInstall(async () => assert.fail("embedded prompts must not run"));
+  assert.doesNotMatch(page(), /Install app/);
+  await press("हिंदी");
+  assert.match(page(), /Chrome में खोलें/);
+  assert.ok(button("लिंक कॉपी करें"));
+  locked();
+});
+
+test("A YouTube custom tab with a normal Chrome user agent gets a direct Chrome link until a native prompt is available", async () => {
+  for (const source of [
+    "android-app://com.google.android.youtube/",
+    "https://www.youtube.com/watch?v=test",
+    "https://l.instagram.com/",
+  ]) {
+    Object.defineProperty(document, "referrer", {
+      configurable: true,
+      value: source,
+    });
+    await reopenAs(chromeAndroid);
+    assert.ok(button("Install app"));
+    assert.equal(el("a").textContent.trim(), "Open in Chrome");
+    assert.ok(!el("a").getAttribute("href").includes(source));
+    locked();
+  }
+  await offerInstall(async () => ({ outcome: "dismissed" }));
+  assert.equal(el("a"), null);
+  await press("Install app");
+  await press("Show installation steps");
+  assert.match(page(), /Install and create shortcut/);
+  assert.ok(el("a"));
+  locked();
+});
+
+test("A Chrome custom tab can reach a manual Chrome handoff while regular Android Chrome can install", async () => {
+  navigator.userAgentData = { brands: [{ brand: "Google Chrome" }] };
+  await reopenAs(chromeAndroid);
+  assert.equal(el("a"), null);
+  await press("Install app");
+  assert.match(page(), /Add to Home screen/);
+  assert.match(el("a").getAttribute("href"), /^intent:\/\/ledger\.test\//);
+  locked();
+  await offerInstall(async () => ({ outcome: "accepted" }));
+  await press("Install app");
+  assert.equal(el("a"), null);
+  assert.match(page(), /Tap the JebBoli icon/);
+  locked();
+});
+
+test("The fallback page stays put and exposes a clean address even with a blocked clipboard", async () => {
+  history.replaceState(null, "", "/?chrome=help&install=1");
+  await reopenAs(chromeAndroid + " Instagram");
+  assert.match(page(), /Check that Chrome is installed/);
+  delete navigator.clipboard;
+  await press("Copy link");
+  assert.match(page(), /Select this link/);
+  assert.equal(el(".install-address").textContent, "https://ledger.test/");
+  let copied;
+  navigator.clipboard = {
+    writeText: async (s) => {
+      copied = s;
+    },
+  };
+  await press("Copy link");
+  assert.equal(copied, "https://ledger.test/");
+  assert.ok(button("Link copied"));
+  assert.equal(window.location.search, "?chrome=help&install=1");
+  locked();
+  await reopenAs(chromeAndroid);
+  assert.equal(el("a"), null);
+  assert.ok(button("Install app"));
+});
+
+test("An iPhone in-app browser hands off to Chrome and iPhone Chrome gives Hindi Share instructions", async () => {
+  await reopenAs("Mozilla/5.0 (iPhone) Mobile Instagram");
+  assert.equal(el("a").getAttribute("href"), "googlechromes://ledger.test/");
+  locked();
+  await reopenAs("Mozilla/5.0 (iPhone) CriOS/142.0.0.0 Mobile Safari/604.1");
   await press("हिंदी");
   assert.equal(el("main").lang, "hi-IN");
   await press("ऐप इंस्टॉल करें");
-  assert.match(page(), /Safari/);
+  assert.match(page(), /शेयर/);
   assert.match(page(), /होम स्क्रीन पर जोड़ें/);
-  assert.ok(!el(".welcome, .shell"));
-  await press("ब्राउज़र में जारी रखें");
-  await press("हिंदी");
-  await press("सेटिंग्स", ".mobile-nav");
-  await press("ऐप इंस्टॉल करें");
-  assert.match(page(), /Safari/);
-  await press("सेटिंग्स पर लौटें");
-  assert.ok(button("ऐप इंस्टॉल करें"));
+  assert.doesNotMatch(page(), /Safari/);
+  assert.equal(el("a"), null);
+  locked();
 });
 
-test("A Hindi browser defaults to Hindi and the welcome screen can switch to English", async () => {
-  await unmount();
+test("Non-Chrome desktop browsers get copy instructions, with browser brand hints taking precedence", async () => {
+  for (const ua of [
+    "Firefox/131",
+    chromeDesktop + " Edg/142.0",
+    "Version/18.1 Safari/605",
+  ]) {
+    await reopenAs(ua);
+    assert.equal(el("a"), null);
+    assert.ok(button("Copy link"));
+    assert.doesNotMatch(page(), /Install app/);
+    locked();
+  }
+  navigator.userAgentData = {
+    brands: [{ brand: "Chromium" }, { brand: "Microsoft Edge" }],
+  };
+  await reopenAs(chromeDesktop);
+  assert.ok(button("Copy link"));
+  locked();
+});
+
+test("A Hindi phone can switch the installation screen to English", async () => {
   Object.defineProperty(navigator, "language", {
     configurable: true,
     value: "hi-IN",
   });
-  Object.defineProperty(navigator, "userAgent", {
-    configurable: true,
-    value: "Android",
-  });
-  await mount();
-  assert.ok(button("ब्राउज़र में जारी रखें"));
+  await reopenAs(chromeAndroid);
+  assert.ok(button("ऐप इंस्टॉल करें"));
   await press("English");
   await press("Install app");
   assert.match(page(), /Chrome/);
-  await press("Continue in browser");
-  assert.ok(el(".welcome"));
+  locked();
 });
 
-test("Native install cancellation or failure cannot admit the user. Successful install can", async () => {
+test("Native install cancellation, failure and success all keep the tab locked", async () => {
   await unmount();
   navigator.install = async () => {
     throw new DOMException("Dismissed", "AbortError");
@@ -428,19 +503,20 @@ test("Native install cancellation or failure cannot admit the user. Successful i
   await mount();
   await press("Install app");
   assert.match(page(), /Installation cancelled/);
-  assert.ok(!el(".welcome, .shell"));
+  locked();
   navigator.install = async () => {
     throw Error("Unavailable");
   };
   await press("Install app");
   assert.ok(el(".install-steps"));
-  assert.ok(!el(".welcome, .shell"));
+  locked();
   navigator.install = async () => ({});
   await press("Install app");
-  assert.ok(el(".welcome"));
+  assert.match(page(), /Open JebBoli/);
+  locked();
 });
 
-test("Denied localStorage still allows an explicit choice for this visit", async () => {
+test("The launch check works with blocked local storage and ignores fullscreen tabs and embedded frames", async () => {
   await unmount();
   const descriptor = Object.getOwnPropertyDescriptor(window, "localStorage");
   Object.defineProperty(window, "localStorage", {
@@ -450,34 +526,48 @@ test("Denied localStorage still allows an explicit choice for this visit", async
     },
   });
   try {
+    window.matchMedia = (query) => ({
+      matches: query === "(display-mode: fullscreen)",
+    });
     await mount();
-    await press("Continue in browser");
-    await press("English");
-    assert.ok(el(".shell"));
+    locked();
+    await unmount();
+    dom.reconfigure({ windowTop: {} });
+    navigator.standalone = true;
+    await mount();
+    locked();
+    dom.reconfigure({ windowTop: window });
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    await settle();
+    assert.ok(el(".welcome"));
   } finally {
+    dom.reconfigure({ windowTop: window });
     Object.defineProperty(window, "localStorage", descriptor);
   }
 });
 
-test("An existing ledger is hidden until the visitor chooses and its data is preserved", async () => {
-  await press("Continue in browser");
+test("The ledger stays private in a browser tab and persists in the same installed profile", async () => {
+  await setStandalone();
   await press("English");
   await press("Income", ".dock");
   await fill("#money", "817");
   await press("Review entry");
   await press("Save entry");
-  await unmount();
-  window.localStorage.clear();
-  await mount();
-  assert.ok(el(".install-start"));
+  await setStandalone(false);
+  locked();
   assert.doesNotMatch(page(), /817/);
-  await press("Continue in browser");
+  await unmount();
+  window.localStorage.setItem("jebboli.entry.v1", "browser");
+  await mount();
+  locked();
+  assert.doesNotMatch(page(), /817/);
+  await setStandalone();
   assert.equal(el(".balance-amount").textContent, "₹817");
   assert.equal((await readLedger()).rows.length, 1);
 });
 
 test("English keypad, decimal paise, double save, edit, refresh, cancellation and delete", async () => {
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Expense", ".dock");
   for (const key of ["5", "0", "Decimal point", "2", "5"])
@@ -515,7 +605,7 @@ test("English keypad, decimal paise, double save, edit, refresh, cancellation an
   assert.equal(el("main h1").textContent, "History");
 });
 test("Hindi numeric input, invalid amount, edit back navigation, switching languages preserves data", async () => {
-  await press("Continue in browser");
+  await setStandalone();
   await press("हिंदी");
   await press("कमाई", ".dock");
   await fill("#money", "०");
@@ -540,7 +630,7 @@ test("Hindi numeric input, invalid amount, edit back navigation, switching langu
   assert.equal(el(".balance-amount").textContent, "₹500");
 });
 test("Missing mic: typed fallback retains invalid input, then submits a review, edits a batch and saves", async () => {
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Tap to speak", ".dock");
   await press("Use microphone", "dialog");
@@ -579,7 +669,7 @@ test("Offline manual Hindi flow, hidden amounts and language survive reopening",
   await act(async () => {
     window.dispatchEvent(new Event("offline"));
   });
-  await press("Continue in browser");
+  await setStandalone();
   await press("हिंदी");
   assert.ok(el(".offline"));
   await press("खर्च", ".dock");
@@ -612,7 +702,7 @@ test("Recognition consent, stale speech cancellation and read-only answers", asy
       aborted++;
     }
   };
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Tap to speak", ".dock");
   assert.equal(mic, undefined);
@@ -648,7 +738,7 @@ test("Recognition consent, stale speech cancellation and read-only answers", asy
   assert.equal((await readLedger()).rows.length, 0);
 });
 test("A second tab adding an entry while erase confirmation is open prevents deletion", async () => {
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Settings", ".mobile-nav");
   await press("Erase all records");
@@ -701,7 +791,7 @@ function validBackup() {
   });
 }
 test("Backup preview, cancellation, restore, overwrite prevention and private download", async (t) => {
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Settings", ".mobile-nav");
   await press("Backup & restore");
@@ -746,7 +836,7 @@ test("Backup preview, cancellation, restore, overwrite prevention and private do
   assert.match(el("dialog").textContent, /File ready/);
 });
 test("Bad or oversized backup files can be retried, and an intervening entry blocks a restore", async () => {
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Settings", ".mobile-nav");
   await press("Backup & restore");
@@ -774,7 +864,7 @@ test("Bad or oversized backup files can be retried, and an intervening entry blo
   assert.equal(current.rows[0].amountPaise, 12025);
 });
 test("Cleared, future and corrected dates cannot silently reuse the old date", async () => {
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Expense", ".dock");
   await fill("#money", ".05");
@@ -796,7 +886,7 @@ test("Cleared, future and corrected dates cannot silently reuse the old date", a
   assert.equal(rows[0].amountPaise, 5);
 });
 test("When a second tab masks a pending edit, Back cannot reveal its previous amount", async () => {
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Income", ".dock");
   await fill("#money", "345.26");
@@ -833,7 +923,7 @@ test("Moving to the background cancels the mic, clears the transcript and ignore
       aborted++;
     }
   };
-  await press("Continue in browser");
+  await setStandalone();
   await press("English");
   await press("Tap to speak", ".dock");
   await press("Use microphone", "dialog");

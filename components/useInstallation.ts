@@ -2,89 +2,77 @@ import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/lib/languages";
 import {
   detectInstall,
-  readChoice,
-  saveChoice,
+  installTarget,
   takeEarlyPrompt,
   type AppNavigator,
-  type EntryChoice,
+  type InstallTarget,
   type InstallPrompt,
 } from "@/lib/installation";
 
 export type Installation = ReturnType<typeof useInstallation>;
 
 export function useInstallation() {
-  const [entry, setEntry] = useState<EntryChoice | "checking" | "choose">(
+  const [view, setView] = useState<"checking" | "standalone" | InstallTarget>(
     "checking",
   );
   const [welcomeLocale, setWelcomeLocale] = useState<Locale>("en-IN");
   const [offlineReady, setOfflineReady] = useState(false);
+  const [installed, setInstalled] = useState(false);
   const [canPrompt, setCanPrompt] = useState(false);
   const [pending, setPending] = useState(false);
   const prompt = useRef<InstallPrompt | null>(null);
   const busy = useRef(false);
 
-  function enter(choice: EntryChoice) {
-    saveChoice(choice);
-    setEntry(choice);
-    if (choice === "installed") {
-      prompt.current = null;
-      setCanPrompt(false);
-    }
+  function showLaunchInstructions() {
+    prompt.current = null;
+    setCanPrompt(false);
+    setInstalled(true);
   }
 
   useEffect(() => {
     const nav = navigator as AppNavigator;
     if (/^hi\b/i.test(nav.language)) setWelcomeLocale("hi-IN");
     const mode = window.matchMedia?.("(display-mode: standalone)");
-    const standalone = () => mode?.matches || nav.standalone;
+    const target = installTarget(nav, window.location, document.referrer);
+    const standalone = () =>
+      window.self === window.top &&
+      (mode?.matches === true || nav.standalone === true);
+
+    // Only a running, top-level app can mount the ledger and open its database.
+    // A tab that triggered the install may stay open beside the installed app.
+    const syncMode = () => setView(standalone() ? "standalone" : target);
     let checking = true;
-    const installed = () => {
+    const onInstalled = () => {
       checking = false;
-      enter("installed");
-    };
-    const onDisplayChange = () => {
-      if (standalone()) installed();
+      showLaunchInstructions();
     };
     const offer = (event: Event) => {
       event.preventDefault();
-      if (standalone()) return;
+      if (standalone() || !target.chrome) return;
       checking = false;
       prompt.current = event as InstallPrompt;
+      setInstalled(false);
       setCanPrompt(true);
-      // A fresh offer after a previous install means the app can be installed again.
-      if (readChoice() === "installed") enter("browser");
-    };
-    const onStorage = () => {
-      const choice = readChoice();
-      if (choice && !standalone()) {
-        checking = false;
-        setEntry(choice);
-      }
     };
 
+    mode?.addEventListener?.("change", syncMode);
+    window.addEventListener("pageshow", syncMode);
+    window.addEventListener("focus", syncMode);
     window.addEventListener("beforeinstallprompt", offer);
-    window.addEventListener("appinstalled", installed);
-    window.addEventListener("storage", onStorage);
-    mode?.addEventListener?.("change", onDisplayChange);
+    window.addEventListener("appinstalled", onInstalled);
+    syncMode();
     const early = takeEarlyPrompt();
-    if (standalone()) installed();
-    else {
-      const previous = readChoice();
-      setEntry(previous ?? "choose");
+    if (!standalone() && target.chrome) {
       setCanPrompt(!!prompt.current || typeof nav.install === "function");
       if (early) offer(early);
       else if (!prompt.current && nav.getInstalledRelatedApps) {
-        // Never block startup on a slow API or overwrite a more recent choice.
         void detectInstall(nav).then((detected) => {
-          if (!checking || busy.current || readChoice() !== previous) return;
-          if (detected) installed();
-          else if (detected === false && previous === "installed")
-            enter("browser");
+          if (checking && detected && !busy.current && !standalone())
+            onInstalled();
         });
       }
     }
 
-    // Start caching the application even while the visitor is deciding.
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       void navigator.serviceWorker
         .register("/sw.js", { updateViaCache: "none" })
@@ -94,15 +82,16 @@ export function useInstallation() {
     }
     return () => {
       checking = false;
+      mode?.removeEventListener?.("change", syncMode);
+      window.removeEventListener("pageshow", syncMode);
+      window.removeEventListener("focus", syncMode);
       window.removeEventListener("beforeinstallprompt", offer);
-      window.removeEventListener("appinstalled", installed);
-      window.removeEventListener("storage", onStorage);
-      mode?.removeEventListener?.("change", onDisplayChange);
+      window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 
   async function install() {
-    if (busy.current) return;
+    if (busy.current || typeof view === "string" || !view.chrome) return;
     const nav = navigator as AppNavigator;
     const event = prompt.current;
     busy.current = true;
@@ -117,7 +106,7 @@ export function useInstallation() {
       } else if (typeof nav.install === "function") {
         await nav.install();
       } else return "manual";
-      enter("installed");
+      showLaunchInstructions();
     } catch (error) {
       return error instanceof Error && error.name === "AbortError"
         ? "dismissed"
@@ -129,13 +118,13 @@ export function useInstallation() {
   }
 
   return {
-    entry,
+    view,
+    installed,
     offlineReady,
     canPrompt,
     pending,
     install,
     welcomeLocale,
     setWelcomeLocale,
-    continueInBrowser: () => enter("browser"),
   };
 }

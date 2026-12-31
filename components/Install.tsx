@@ -3,9 +3,10 @@ import {
   ArrowLeft,
   BatteryFull,
   Camera,
-  CheckCircle2,
+  Check,
+  Copy,
   Download,
-  Globe2,
+  ExternalLink,
   Languages,
   MessageCircle,
   Phone,
@@ -13,191 +14,264 @@ import {
   Wifi,
 } from "lucide-react";
 import { label, type Locale } from "@/lib/languages";
-import { Action, Head, Mark, useUI } from "./ui";
+import type { InstallTarget } from "@/lib/installation";
+import { Action, Mark } from "./ui";
 import type { Installation } from "./useInstallation";
 
-export function InstallGuide({ locale }: { locale: Locale }) {
-  const t = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
-  const ios =
-    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const android = /Android/.test(navigator.userAgent);
-  const macSafari =
-    /Macintosh/.test(navigator.userAgent) &&
-    /Version\/.*Safari/.test(navigator.userAgent);
-  const steps = ios
-    ? [
-        t(
-          "Open this page in Safari and tap Share.",
-          "इस पेज को Safari में खोलें और शेयर दबाएँ।",
-        ),
-        t("Choose Add to Home Screen.", "होम स्क्रीन पर जोड़ें चुनें।"),
-        t(
-          "Turn on Open as Web App if shown, tap Add, then open JebBoli from its icon.",
-          "अगर ‘वेब ऐप के रूप में खोलें’ दिखे तो इसे चालू करें। जोड़ें दबाएँ और होम स्क्रीन से जेब बोली खोलें।",
-        ),
-      ]
-    : macSafari
-      ? [
-          t("Open this page in Safari.", "इस पेज को Safari में खोलें।"),
-          t(
-            "From the File menu, choose Add to Dock.",
-            "फ़ाइल मेन्यू से डॉक में जोड़ें चुनें।",
-          ),
-          t(
-            "Click Add, then open JebBoli from the Dock.",
-            "जोड़ें पर क्लिक करें और डॉक से जेब बोली खोलें।",
-          ),
-        ]
-      : [
-          android
-            ? t(
-                "Open this page in Chrome and tap the ⋮ menu.",
-                "इस पेज को Chrome में खोलें और ⋮ मेन्यू दबाएँ।",
-              )
-            : t(
-                "Open the browser menu or select the install icon in the address bar.",
-                "ब्राउज़र का मेन्यू खोलें या एड्रेस बार में इंस्टॉल का निशान चुनें।",
-              ),
-          t(
-            "Choose Install app or Add to Home screen, then confirm.",
-            "ऐप इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और पुष्टि करें।",
-          ),
-          t("Open JebBoli from its new icon.", "नए आइकन से जेब बोली खोलें।"),
-        ];
+type Props = { installation: Installation; target: InstallTarget };
+type GuideProps = { locale: Locale; target: InstallTarget };
+
+function ChromeLink({ target, locale }: GuideProps) {
+  if (!target.chromeUrl) return null;
   return (
-    <>
-      <ol className="install-steps">
-        {steps.map((step, i) => (
-          <li key={i}>
-            <span aria-hidden>{i + 1}</span>
-            {step}
-          </li>
-        ))}
-      </ol>
-      <small className="mt-4 text-left">
-        {t(
-          "No install option? You can still use JebBoli in your browser.",
-          "इंस्टॉल का विकल्प नहीं दिखा? आप ब्राउज़र में भी जेब बोली चला सकते हैं।",
-        )}
-      </small>
-    </>
+    <a
+      href={target.chromeUrl}
+      className={target.chrome ? "action line" : "action primary"}
+    >
+      <ExternalLink size={21} aria-hidden />
+      {locale === "hi-IN" ? "Chrome में खोलें" : "Open in Chrome"}
+    </a>
   );
 }
 
-type Props = { installation: Installation };
+function ChromeLinks({ target, locale }: GuideProps) {
+  const [copy, setCopy] = useState<"ready" | "copied" | "manual">("ready");
+  const t = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
+  const { chromeUrl, root, needsHelp } = target;
 
-export function BrowserInstallButton({ installation }: Props) {
-  const { busy, l, t, locale, notify, panel, stopAudio } = useUI();
-  if (installation.entry !== "browser") return null;
-
-  async function requestInstall() {
-    stopAudio();
-    const result = await installation.install();
-    if (result === "manual") panel("installHelp");
-    if (result === "dismissed")
-      notify(t("Installation cancelled.", "इंस्टॉलेशन रद्द हो गया।"));
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(root);
+      setCopy("copied");
+    } catch {
+      setCopy("manual");
+    }
   }
 
   return (
-    <button
-      type="button"
-      className="browser-install"
-      lang={locale}
-      disabled={busy || installation.pending}
-      aria-busy={installation.pending}
-      onClick={requestInstall}
-    >
-      <Download size={17} aria-hidden />
-      {l("install")}
-    </button>
+    <div className="install-buttons">
+      <ChromeLink target={target} locale={locale} />
+      <Action
+        tone={chromeUrl ? "line" : "primary"}
+        onClick={copyLink}
+        icon={copy === "copied" ? Check : Copy}
+      >
+        {copy === "copied"
+          ? t("Link copied", "लिंक कॉपी हो गया")
+          : t("Copy link", "लिंक कॉपी करें")}
+      </Action>
+      <small role="status">
+        {copy === "manual"
+          ? t(
+              "Select this link and paste it in Chrome.",
+              "यह लिंक चुनें और Chrome में पेस्ट करें।",
+            )
+          : copy === "copied" || !chromeUrl
+            ? t(
+                "Paste the link in Google Chrome.",
+                "लिंक Google Chrome में पेस्ट करें।",
+              )
+            : needsHelp
+              ? t(
+                  "Check that Chrome is installed. Copy the link and paste it there.",
+                  "देखें कि Chrome इंस्टॉल है। लिंक कॉपी करके उसमें पेस्ट करें।",
+                )
+              : t(
+                  "If Chrome doesn’t open, copy the link and paste it in Chrome.",
+                  "Chrome नहीं खुला? लिंक कॉपी करके Chrome में पेस्ट करें।",
+                )}
+        <span className="install-address" dir="ltr">
+          {root}
+        </span>
+      </small>
+    </div>
   );
 }
 
-function InstallOptions({
-  installation,
-  locale,
-  welcome = false,
-}: Props & {
-  locale: Locale;
-  welcome?: boolean;
-}) {
-  const { pending, install, canPrompt, continueInBrowser } = installation;
-  const [result, setResult] = useState<"dismissed" | "manual" | undefined>();
+function ChromeWelcome({ target, locale }: GuideProps) {
   const t = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
-  const manual = result === "manual" || (!welcome && !canPrompt && !pending);
-  const title = t("Install JebBoli", "जेब बोली इंस्टॉल करें");
+  return (
+    <div className="install-options">
+      <h1>
+        {t("Open JebBoli in", "जेब बोली को")}
+        <span>{t("Google Chrome", "Chrome में खोलें")}</span>
+      </h1>
+      <p className="install-intro">
+        {t(
+          "Install JebBoli for free. Tap its icon to start tracking income and expenses.",
+          "मुफ़्त में इंस्टॉल करें। फिर जेब बोली का आइकन दबाकर हिसाब लिखें।",
+        )}
+      </p>
+      <ChromeLinks target={target} locale={locale} />
+    </div>
+  );
+}
+
+function InstallGuide({ target, locale }: GuideProps) {
+  const t = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
+  const steps =
+    target.device === "ios"
+      ? [
+          t(
+            "In Chrome, tap Share next to the address bar.",
+            "Chrome में एड्रेस बार के पास शेयर दबाएँ।",
+          ),
+          t("Choose Add to Home Screen.", "होम स्क्रीन पर जोड़ें चुनें।"),
+          t(
+            "Turn on Open as Web App if shown. Tap Add, then open the JebBoli icon.",
+            "अगर ‘वेब ऐप के रूप में खोलें’ दिखे तो इसे चालू करें। जोड़ें दबाएँ और जेब बोली का आइकन खोलें।",
+          ),
+        ]
+      : target.device === "android"
+        ? [
+            t("In Chrome, tap the ⋮ menu.", "Chrome में ⋮ मेन्यू दबाएँ।"),
+            t(
+              "Choose Install and create shortcut or Add to Home screen, then Install.",
+              "इंस्टॉल करें और शॉर्टकट बनाएँ या होम स्क्रीन पर जोड़ें चुनें। फिर इंस्टॉल करें दबाएँ।",
+            ),
+            t(
+              "Tap the JebBoli icon on your home screen.",
+              "होम स्क्रीन पर जेब बोली का आइकन दबाएँ।",
+            ),
+          ]
+        : [
+            t(
+              "Select the install icon in Chrome’s address bar.",
+              "Chrome के एड्रेस बार में इंस्टॉल का निशान चुनें।",
+            ),
+            t("Confirm by clicking Install.", "इंस्टॉल करें पर क्लिक करें।"),
+            t("Open JebBoli from your apps list.", "ऐप्स की सूची से जेब बोली खोलें।"),
+          ];
+  return (
+    <ol className="install-steps">
+      {steps.map((step, i) => (
+        <li key={i}>
+          <span aria-hidden>{i + 1}</span>
+          {step}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function InstallOptions({ installation, target }: Props) {
+  const {
+    welcomeLocale: locale,
+    pending,
+    install,
+    canPrompt,
+    installed,
+  } = installation;
+  const [result, setResult] = useState<"dismissed" | "manual" | undefined>();
+  const [retry, setRetry] = useState(false);
+  const t = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
+  const manual = result === "manual" || (installed && retry);
+  const open =
+    target.device === "desktop"
+      ? t("Open JebBoli from your apps list.", "ऐप्स की सूची से जेब बोली खोलें।")
+      : t(
+          "Tap the JebBoli icon on your home screen.",
+          "होम स्क्रीन पर जेब बोली का आइकन दबाएँ।",
+        );
+
+  if (installed && !retry)
+    return (
+      <div className="install-options" role="status">
+        <h1>{t("Open JebBoli", "जेब बोली खोलें")}</h1>
+        <p className="install-intro">{open}</p>
+        <div className="install-buttons">
+          <Action tone="line" onClick={() => setRetry(true)}>
+            {t("Can’t find the icon?", "आइकन नहीं मिला?")}
+          </Action>
+        </div>
+      </div>
+    );
+
   return (
     <div className="install-options">
       <div aria-live="polite">
-        {welcome ? (
-          <h1>
-            {manual ? (
-              title
-            ) : (
-              <>
-                {t("Your daily ledger,", "रोज़ का हिसाब,")}
-                <span>{t("one tap away.", "बस एक टैप में।")}</span>
-              </>
-            )}
-          </h1>
-        ) : (
-          <h2>{title}</h2>
-        )}
+        <h1>
+          {manual ? (
+            t("Install JebBoli", "जेब बोली इंस्टॉल करें")
+          ) : (
+            <>
+              {t("Your daily ledger,", "रोज़ का हिसाब,")}
+              <span>{t("one tap away.", "बस एक टैप में।")}</span>
+            </>
+          )}
+        </h1>
         {result === "dismissed" && !pending && (
           <p className="install-status">
             {t("Installation cancelled.", "इंस्टॉलेशन रद्द हो गया।")}
           </p>
         )}
         {manual ? (
-          <InstallGuide locale={locale} />
+          <InstallGuide locale={locale} target={target} />
         ) : (
           <p className="install-intro">
             {t(
-              "Open JebBoli from your home screen. Log income and expenses by voice or keypad.",
-              "होम स्क्रीन से जेब बोली खोलें। बोलकर या टाइप करके कमाई और खर्च लिखें।",
+              "Install JebBoli for free to track income and expenses by voice or keypad.",
+              "बोलकर या टाइप करके कमाई और खर्च लिखने के लिए जेब बोली मुफ़्त में इंस्टॉल करें।",
             )}
           </p>
         )}
       </div>
+      {manual && target.device === "android" && !installed && (
+        <>
+          <p className="install-status">
+            {t(
+              "Inside Instagram, YouTube or another app?",
+              "Instagram, YouTube या किसी और ऐप में हैं?",
+            )}
+          </p>
+          <ChromeLinks target={target} locale={locale} />
+        </>
+      )}
       <div className="install-buttons">
         {(!manual || canPrompt || pending) && (
           <Action
             icon={Download}
             disabled={pending}
             onClick={async () => {
+              setRetry(false);
               setResult(undefined);
               setResult(await install());
             }}
           >
             {pending
-              ? t("Check your browser…", "ब्राउज़र में देखें…")
+              ? t("Check Chrome…", "Chrome में देखें…")
               : label(locale, "install")}
           </Action>
         )}
-        {welcome && (
-          <Action icon={Globe2} tone="line" onClick={continueInBrowser}>
-            {label(locale, "browser")}
-          </Action>
+        {!manual && target.fromApp && !canPrompt && (
+          <ChromeLink target={target} locale={locale} />
         )}
-        {welcome &&
-          (manual ? (
-            <button
-              type="button"
-              className="link gap-2"
-              onClick={() => setResult(undefined)}
-            >
-              <ArrowLeft size={18} aria-hidden />
-              {label(locale, "back")}
-            </button>
-          ) : (
-            <small>
-              {t(
-                "You can install later from Home or Settings.",
-                "बाद में होम या सेटिंग्स से भी इंस्टॉल कर सकते हैं।",
-              )}
-            </small>
-          ))}
+        {!manual && result === "dismissed" && (
+          <button
+            className="link"
+            type="button"
+            onClick={() => setResult("manual")}
+          >
+            {t("Show installation steps", "इंस्टॉल करने का तरीका देखें")}
+          </button>
+        )}
+        {manual ? (
+          <button
+            type="button"
+            className="link gap-2"
+            onClick={() => {
+              setRetry(false);
+              setResult(undefined);
+            }}
+          >
+            <ArrowLeft size={18} aria-hidden />
+            {label(locale, "back")}
+          </button>
+        ) : (
+          <small>
+            {t("Already installed?", "पहले ही इंस्टॉल कर लिया है?")} {open}
+          </small>
+        )}
       </div>
     </div>
   );
@@ -226,7 +300,7 @@ function HomeScreen() {
   );
 }
 
-export function InstallWelcome({ installation }: Props) {
+export function InstallWelcome({ installation, target }: Props) {
   const locale = installation.welcomeLocale;
   const hi = locale === "hi-IN";
   const name = label(locale, "app");
@@ -249,30 +323,11 @@ export function InstallWelcome({ installation }: Props) {
         <HomeScreen />
       </div>
       <div className="install-sheet">
-        <InstallOptions installation={installation} locale={locale} welcome />
-      </div>
-    </main>
-  );
-}
-
-export function InstallPage({ installation }: Props) {
-  const { l, t, locale, back } = useUI();
-  return (
-    <main className="page centered-page">
-      <Head title={l("install")} />
-      <Mark size={84} className="mt-10 mb-6" />
-      {installation.entry === "installed" ? (
-        <div role="status" className="flex items-center gap-2 text-brand">
-          <CheckCircle2 aria-hidden />
-          <h2>{t("JebBoli is installed", "जेब बोली इंस्टॉल हो गया है")}</h2>
-        </div>
-      ) : (
-        <InstallOptions installation={installation} locale={locale} />
-      )}
-      <div className="actions">
-        <Action tone="line" onClick={back}>
-          {t("Back to settings", "सेटिंग्स पर लौटें")}
-        </Action>
+        {target.chrome ? (
+          <InstallOptions installation={installation} target={target} />
+        ) : (
+          <ChromeWelcome target={target} locale={locale} />
+        )}
       </div>
     </main>
   );

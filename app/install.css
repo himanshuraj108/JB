@@ -1,4 +1,4 @@
-/* The first visit uses the same indigo cover as the language chooser. */
+/* The install screen uses the same indigo cover as the language chooser. */
 .install-start {
   min-height: 100svh;
   display: flex;
@@ -242,12 +242,23 @@
   color: var(--brand);
   margin-top: 1rem;
 }
+@media (max-width: 819px) {
+  .install-start:has(.install-address) .install-cover {
+    min-height: calc(var(--top) + 34svh);
+  }
+  .install-start:has(.install-address) .install-buttons {
+    margin-top: 18px;
+  }
+}
 @media (max-height: 695px) and (max-width: 819px) {
   .install-cover {
     min-height: calc(var(--top) + 32svh);
   }
   .install-art {
     font-size: 9px;
+  }
+  .install-start:has(.install-address) .install-cover {
+    min-height: calc(var(--top) + 28svh);
   }
   .install-start:has(.install-steps, .install-status) .install-art {
     display: none;
@@ -282,7 +293,8 @@
   .install-art {
     display: none;
   }
-  .install-cover {
+  .install-start .install-cover,
+  .install-start:has(.install-address) .install-cover {
     min-height: calc(var(--top) + 100px);
   }
 }
@@ -329,61 +341,15 @@
   }
 }
 
-/* A single-tap shortcut stays in the header for browser users. */
-.browser-install {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 15px;
-  border-radius: 12px;
-  background: white;
+.install-address {
+  display: block;
+  margin-top: 6px;
   color: var(--brand);
-  font-weight: 700;
-  font-size: 0.94rem;
-  line-height: 1.25;
+  font-weight: 650;
+  user-select: all;
+  -webkit-user-select: all;
+  overflow-wrap: anywhere;
 }
-.browser-install:hover {
-  background: var(--tint);
-}
-.cover-content .browser-install {
-  margin-top: 20px;
-}
-.mobile-brand:has(.browser-install) {
-  gap: clamp(8px, 3vw, 18px);
-}
-.mobile-brand:has(.browser-install) > img {
-  margin-right: auto;
-}
-.mobile-brand .browser-install {
-  flex: none;
-  padding-inline: clamp(10px, 3vw, 15px);
-  font-size: 0.875rem;
-}
-.desktop-header .browser-install {
-  background: var(--brand);
-  color: white;
-  min-height: 44px;
-}
-.desktop-header .browser-install:hover {
-  background: #352ab6;
-}
-.desktop-header > div:has(.browser-install) .main-nav {
-  margin-inline: auto;
-}
-@media (max-width: 374px) {
-  .mobile-brand .browser-install {
-    gap: 4px;
-    font-size: 0.83rem;
-  }
-}
-@media (max-width: 819px) {
-  .cover:has(.browser-install) {
-    padding-top: calc(20px + var(--top));
-    padding-bottom: 40px;
-  }
-  .cover-content .browser-install {
-    margin-top: 12px;
-  }
+.install-buttons a {
+  text-decoration: none;
 }

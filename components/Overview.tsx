@@ -66,7 +66,7 @@ function dayLabel(
     })
   );
 }
-export function Home({ installButton }: { installButton: React.ReactNode }) {
+export function Home() {
   const {
     t,
     l,
@@ -96,7 +96,6 @@ export function Home({ installButton }: { installButton: React.ReactNode }) {
       <div className="balance">
         <div className="mobile-brand">
           <Mark light size={44} alt={l("app")} />
-          {installButton}
           <Switcher />
         </div>
         <div className="balance-body">

@@ -2,7 +2,7 @@
 
 JebBoli · जेब बोली
 
-**Version 1.2.2** · English and Hindi · India
+**Version 1.3.0** · English and Hindi · India
 
 JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
 
@@ -10,18 +10,21 @@ A mobile-first personal income and expense ledger for India. The app uses Next.j
 
 ## First visit and installation
 
-Choose **Install app** or **Continue in browser** before opening the ledger. Use the language button to switch the welcome page between English and हिंदी. The app still asks new users to choose their ledger language after this step. Existing users keep their entries and saved language.
+Share [jebboli.vercel.app](https://jebboli.vercel.app/) for the first 100 users. There is no user counter, automatic domain switch or sign-up limit.
 
-- **Install app** opens the browser’s installation dialog when available. Cancelling keeps you on the first screen. If the browser needs manual installation, follow the instructions and launch JebBoli from the new icon.
-- **Continue in browser** opens JebBoli immediately. Tap **Install app** or **ऐप इंस्टॉल करें** on the language screen or beside the logo on Home. The button opens the native prompt or installation steps on the current screen. You can also use **Settings → Install app** or **सेटिंग्स → ऐप इंस्टॉल करें**.
-- Opening the installed app skips this screen and hides the install option. Supported browsers also check whether JebBoli is already installed. A new browser installation offer restores the option after uninstalling.
-- The first-visit choice is saved separately in local storage for this site and browser profile. If storage is blocked, you may need to choose again on your next visit. No ledger entries are stored in this preference.
+1. Open the link in Chrome. Inside Instagram, YouTube and other embedded browsers, tap **Open in Chrome**. If the phone blocks it, copy the address into Chrome. A desktop visitor in another browser can use **Copy link**.
+2. Choose **Install app** or **ऐप इंस्टॉल करें**. Follow the Chrome prompt or the on-screen steps. On an iPhone or iPad use **Share → Add to Home Screen** and enable **Open as Web App** when available.
+3. Launch JebBoli from the home screen or apps list. The first launch asks for the ledger language. Switch the installation instructions between English and हिंदी using the language button.
+
+Only a top-level standalone launch opens the ledger. A regular tab always shows installation or launch instructions, even after installation. The app ignores older browser choices. Browser hints and social referrers help select instructions locally. A custom tab can look like Chrome, so the Android steps include a second Chrome link. The link always uses the current site root and drops incoming parameters.
+
+The launch check controls the interface. It cannot authenticate a device or verify a browser's identity. An app or operating system can block a handoff to Chrome. Some devices use separate storage for a home-screen app. Existing entries appear only when the same site storage is available. Keep a private backup before switching profiles, devices or addresses.
 
 ## Deploy on Vercel
 
 1. Open [New Project](https://vercel.com/new) and import `himanshuraj108/JB` from GitHub.
 2. Use the repository root (`./`) and production branch `main`. Leave the command and output overrides off. No environment variables or API keys are needed.
-3. Tap **Deploy**. Open the production HTTPS address on your phone. Check that you can add and edit a test entry. Once Settings shows offline readiness, disconnect and reopen the same address.
+3. Tap **Deploy**. Open the production HTTPS address on your phone. Install and open JebBoli from its icon. Check that you can add and edit a test entry. Once Settings shows offline readiness, disconnect and reopen the installed app.
 
 The **Other** preset in [vercel.json](vercel.json) is intentional. Vercel runs the Next.js static build on Node.js 24, checks the export and serves the files in `.vercel/output/static`. The build generates the response headers and service worker together, including a new script policy for each release. See [Vercel's Build Output API](https://vercel.com/docs/build-output-api).
 
@@ -36,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Select **Continue in browser**, then choose English or हिंदी. A new ledger is empty. To see a three-entry example, open Settings, then How to use, then tap the sentence about 500 rupees. Tap Discard when you have checked it. The app only adds entries when you press Save.
+Open [http://localhost:3000](http://localhost:3000). Install through Chrome, launch the app window and choose English or हिंदी. Use `npm test` to simulate standalone launches without installing. A new ledger is empty. To see a three-entry example, open Settings, then How to use, then tap the sentence about 500 rupees. Tap Discard when you have checked it. The app only adds entries when you press Save.
 
 ## Quick check
 
@@ -72,7 +75,7 @@ The check command runs TypeScript, the test suite, a production build and the ex
 
 The build creates a static site in `out/`. Serve that directory at the root of a dedicated HTTPS origin. Opening index.html directly from a file manager will not load the app. The service worker is active only in a production build. It caches the application shell and same-origin assets. The ledger and backups stay outside the asset cache. Check Settings for the offline-ready status before disconnecting. Keep the same origin for future versions.
 
-The same policy is written to `out/_headers` for other hosts that support this format. Verify the response headers on the live site. If your browser cannot offer installation, choose **Continue in browser**.
+The same policy is written to `out/_headers` for other hosts that support this format. Verify the response headers on the live site. Test the production link in both Chrome and an embedded browser.
 
 ## Project map
 
@@ -84,7 +87,8 @@ The same policy is written to `out/_headers` for other hosts that support this f
 | components/Overview.tsx | Home, history, reports and saved summary |
 | components/Preferences.tsx | Settings, privacy, backups and help |
 | components/Install.tsx | First-visit screen and device-specific instructions |
-| components/useInstallation.ts | Installation events, access choice and service worker registration |
+| components/useInstallation.ts | Standalone launch checks, installation events and service worker registration |
+| lib/installation.ts | Chrome handoff links and installation hints |
 | instrumentation-client.ts | Captures early installation offers before React starts |
 | components/Voice.tsx | Consent, listening, retry and voice results |
 | lib | English and Hindi text, date helpers, speech adapters, phrase rules and IndexedDB |

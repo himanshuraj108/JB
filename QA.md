@@ -1,4 +1,16 @@
-# JebBoli 1.2.2 verification
+# JebBoli 1.3.0 verification
+
+31 December 2026 · Node.js 24.24.0
+
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed with 85 application tests and 8 export tests. No tests failed or were skipped.
+
+- Tests cover stored browser and install flags, URL parameters, native prompt cancellation, early prompts, acceptance, menu installation and installed-app detection. The browser tab stays locked after each event.
+- Simulated standalone and iOS launches open the ledger. Returning to a browser display hides it. A saved entry survives reopening with the same storage.
+- Simulated Android and iOS browsers exercise the Chrome links, custom tabs, fallback help and a denied clipboard. Only the site root is copied. Referrer and query values are excluded from the handoff.
+- The local Chrome preview showed the English and Hindi steps and handoff at phone sizes of 320 × 568, 360 × 740 and 390 × 844. Device types in this preview were simulated. Preview fixtures were removed before building.
+- Physical phone checks remain for Instagram and YouTube opening Chrome, Android installation, iOS Share and offline reopening from the icon. Confirm that a separate browser tab stays locked after installation and after cancelling.
+
+## Previous verification for 1.2.2
 
 31 December 2026 · Node.js 24.24.0
 

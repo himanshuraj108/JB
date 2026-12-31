@@ -160,7 +160,6 @@ export const messages = {
   reload: ["Reload", "फिर से खोलें"],
   version: ["Version", "संस्करण"],
   install: ["Install app", "ऐप इंस्टॉल करें"],
-  browser: ["Continue in browser", "ब्राउज़र में जारी रखें"],
   backup: ["Back up entries", "हिसाब का बैकअप लें"],
   restore: ["Restore entries", "हिसाब वापस लाएँ"],
   backupWarning: [
