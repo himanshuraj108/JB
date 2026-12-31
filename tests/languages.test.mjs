@@ -1,0 +1,181 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  emptyLedger,
+  apply,
+  totals,
+  backup,
+  previewRestore,
+  parseFinal,
+} from "../lib/ledger.ts";
+import {
+  locales,
+  languageNames,
+  label,
+  chooseLocale,
+  speechVoice,
+  messages,
+  displayMoney,
+  displayDay,
+  spokenMoney,
+  dailyReply,
+} from "../lib/languages.ts";
+
+const en = "en-IN",
+  hi = "hi-IN",
+  day = "2026-12-30",
+  until = "2026-12-31";
+const enText = "I earned 500, spent 100 on vegetables and 50 on petrol.";
+const hiText = "आज 500 रुपये कमाए, 100 रुपये सब्ज़ी और 50 रुपये पेट्रोल में खर्च किए।";
+const english = parseFinal(enText, en),
+  hindi = parseFinal(hiText, hi);
+const total = { income: 50000, expense: 15000, net: 35000, count: 3 };
+const at = "2026-12-30T12:05:00.000Z";
+test("21 | Only two choices in fixed order, initial chooser for unknown preferences", () => {
+  assert.deepEqual(locales, [en, hi]);
+  assert.deepEqual(Object.values(languageNames), ["English", "हिंदी"]);
+  for (const l of locales) assert.equal(chooseLocale(l), l);
+  for (const l of [null, "", undefined, "hinglish", "en-US", "fr-FR"])
+    assert.equal(chooseLocale(l), null);
+  assert.throws(() => parseFinal("50 tea", "fr-FR"), /UNSUPPORTED_LOCALE/);
+  assert.throws(() => label("hi", "home"), /UNSUPPORTED_LOCALE/);
+});
+test("22 | Every message has English and Devanagari Hindi copy", () => {
+  assert.ok(Object.keys(messages).length >= 100);
+  for (const [k, pair] of Object.entries(messages)) {
+    assert.equal(pair.length, 2);
+    assert.match(label(en, k), /[A-Za-z]/);
+    assert.doesNotMatch(label(en, k), /[ऀ-ॿ]/);
+    assert.match(label(hi, k), /[ऀ-ॿ]/);
+    assert.equal(pair[1], label(hi, k));
+  }
+});
+test("23 | English and Hindi produce the same three lines", () => {
+  assert.equal(english.type, "draft");
+  assert.deepEqual(english, hindi);
+  assert.deepEqual(
+    parseFinal(
+      "Today I earned five hundred rupees, spent one hundred on groceries and fifty on petrol.",
+      en,
+    ),
+    hindi,
+  );
+  assert.deepEqual(
+    parseFinal("आज मैंने ५०० कमाए, १०० सब्जी और ५० पेट्रोल पर खर्च किए।", hi),
+    english,
+  );
+});
+test("24 | Both languages have the same report queries", () => {
+  for (const [a, b, field] of [
+    ["How much did I spend today?", "आज कितना खर्च हुआ?", "expense"],
+    ["How much is left today?", "आज कितना बचा?", "net"],
+  ]) {
+    for (const [l, s] of [
+      [en, a],
+      [hi, b],
+    ])
+      assert.deepEqual(parseFinal(s, l), { type: "query", field });
+  }
+});
+test("25 | Unsupported corrections, mixed clauses or languages require review", () => {
+  for (const s of [
+    "I spent 50 on tea and 10",
+    "I earned -5",
+    "50 not 500 on tea",
+    "20 on rent",
+    "I earned 0",
+    "today I earned 3.456",
+    " ",
+    hiText,
+  ])
+    assert.equal(parseFinal(s, en).type, "clarify");
+  assert.equal(parseFinal(enText, hi).type, "clarify");
+  assert.equal(
+    parseFinal("50 tea and 50 tea and 50 tea and 50 tea and 50 tea", en).reason,
+    "limit",
+  );
+});
+test("26 | No voice from a different language or a remote service", () => {
+  const localHi = { lang: "hi-IN", localService: true },
+    remoteEn = { lang: "en-IN", localService: false };
+  assert.equal(speechVoice([remoteEn, localHi], en), undefined);
+  assert.equal(speechVoice([remoteEn, localHi], hi), localHi);
+  assert.equal(speechVoice([], hi), undefined);
+});
+test("27 | Display has common rupee amounts and translated month names", () => {
+  for (const l of locales) {
+    assert.equal(displayMoney(l, 12345678), "₹1,23,456.78");
+    assert.equal(displayMoney(l, -1), "−₹0.01");
+    assert.equal(displayMoney(l, 35000), "₹350");
+    assert.throws(() => displayDay(l, "2026-02-29"), /BAD_DAY/);
+  }
+  assert.match(displayDay(en, day), /December/);
+  assert.match(displayDay(hi, day), /दिसंबर|दिसम्बर/);
+});
+test("28 | Paise, spoken totals and expense-only replies in both languages", () => {
+  assert.equal(spokenMoney(en, 101), "1 rupee and 1 paisa");
+  assert.equal(spokenMoney(hi, 101), "1 रुपया और 1 पैसा");
+  assert.match(dailyReply(en, total), /350 rupees/);
+  assert.match(dailyReply(hi, total), /350 रुपये/);
+  for (const l of locales) {
+    assert.match(dailyReply(l, total, "expense"), /150/);
+    assert.doesNotMatch(dailyReply(l, total, "expense"), /500|350/);
+    assert.throws(() => dailyReply(l, { ...total, net: 0 }), /BAD_TOTALS/);
+  }
+});
+test("29 | Empty, zero and deficit have different replies", () => {
+  for (const l of locales) {
+    const empty = dailyReply(l, { income: 0, expense: 0, net: 0, count: 0 });
+    const equal = dailyReply(l, {
+      income: 500,
+      expense: 500,
+      net: 0,
+      count: 2,
+    });
+    const loss = dailyReply(l, {
+      income: 10000,
+      expense: 15000,
+      net: -5000,
+      count: 2,
+    });
+    assert.equal(empty, label(l, "emptyToday"));
+    assert.notEqual(equal, empty);
+    assert.match(
+      loss,
+      l === en ? /exceeded income by 50 rupees/ : /50 रुपये ज़्यादा/,
+    );
+  }
+});
+test("30 | Switching languages and restoring the backup leave the same ledger", () => {
+  const s = apply(
+    emptyLedger("demo-user"),
+    {
+      id: "test-0001",
+      epoch: "demo-user",
+      at,
+      day,
+      type: "add",
+      lines: english.lines,
+      source: "voice",
+    },
+    day,
+  );
+  const file = backup(s, at, day);
+  for (const l of [en, hi, en]) {
+    for (const row of s.entries.values()) {
+      label(l, row.category);
+      label(l, row.kind);
+      displayDay(l, row.day);
+      displayMoney(l, row.amountPaise);
+    }
+    const t = totals(s.entries.values(), day, until);
+    assert.deepEqual(t, total);
+    assert.match(dailyReply(l, t), /350/);
+    assert.equal(backup(s, at, day), file);
+  }
+  assert.doesNotMatch(file, /en-IN|hi-IN|कमाई|Income/);
+  assert.deepEqual(
+    totals(previewRestore(file, "renew-001", day).entries.values(), day, until),
+    total,
+  );
+});

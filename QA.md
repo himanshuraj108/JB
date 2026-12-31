@@ -1,0 +1,50 @@
+# JebBoli 1.1.0 verification
+
+31 December 2026 · Node.js 24.24.0 · npm 11.21.3
+
+## Results
+
+| Check | Result |
+| --- | --- |
+| TypeScript and Next.js production build | Passed |
+| Automated application tests | 65 passed, 0 failed, 0 skipped |
+| Export, service worker and Vercel packaging tests | 7 passed, 0 failed, 0 skipped |
+| Local Vercel CLI production build | Passed with a fresh install and local project settings |
+| Offline test in a 390 × 840 Chromium viewport | Passed with the local server shut down |
+| npm audit on the lockfile, including development packages | 0 known vulnerabilities reported at the time of the run |
+| Desktop Chrome on a local development preview | Verified the Hindi and English workflow below |
+
+Run `npm ci` and `npm run check` to repeat all 72 automated tests. Run `npm audit` for a current advisory check.
+
+## What was exercised
+
+- In Chrome, enter ₹500 of income with the Hindi keypad, type ₹150 of expenses, change to English and edit the expense to ₹120.25. The review screen, the saved summary, the reloaded dashboard, History and Reports all showed the expected ₹379.75 balance. Cancel a deletion, delete each test entry and return to Hindi. Earlier records remained visible in History.
+- Component tests exercise double taps, editing and backing out, paise, Devanagari digits, invalid dates, dashboard privacy, offline manual entry, filters, consent revocation, late microphone events, backup preview and download. The file download test inspects the generated JSON before handing it to the simulated browser.
+- Database tests compare 120 mixed operations with a reference model, including retries, edits across days and repeated timestamps. A late duplicate rolls back the entire import. Tests cover stale edits, an outdated erase confirmation, and an entry added while a restore is being reviewed.
+- Export tests verify the manifest and icons, match inline script hashes with the declared policy, simulate offline navigation and check that a failed cache installation discards its partial contents.
+- The Vercel tests compare the packaged files with the static export and check the generated response headers. To exercise versioned asset URLs, run `NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` in a POSIX shell.
+- In Chromium, serve the production files with their generated headers, wait for the service worker, add ₹500 income in Hindi and switch to English. Stop the server, turn off networking, reopen the app and add a ₹120.25 expense. A fresh tab on the same origin showed ₹379.75 offline. Both the Vercel CLI output and a build with tagged asset URLs passed this check.
+
+## Storage timings
+
+The same Node environment and simulated IndexedDB were used for the original and updated versions. Values are in milliseconds. The stress run started with 49,995 records and ended at 50,000.
+
+| Operation | Run count | Original, 5,000 | Updated, 5,000 | Updated, near limit |
+| --- | ---: | ---: | ---: | ---: |
+| Restore | 1 | 150.11 | 77.87 | 762.49 |
+| First full read | 1 | 111.28 | 39.00 | 378.49 |
+| Refresh without a change | 5 | 58.64 | 0.07 | 0.13 |
+| Change a preference and refresh | 5 | 90.37 | 0.11 | 0.16 |
+| Add one entry and refresh | 5 | 55.41 | 0.46 | 2.31 |
+| Format 25 rows | 7 | 4.30 | 0.06 | 0.06 |
+
+Repeated timings are medians. The benchmark checks the count and balance after five additions. At capacity it also checks that rejecting entry 50,001 leaves the count and ledger version unchanged. The figures exclude rendering, disk latency, network time, microphone delays and phone hardware. Full reads and imports still scale with the ledger size.
+
+## Before inviting other users
+
+1. On the intended Android and iOS devices, try English and Hindi recognition, microphone denial, readout, then the keypad fallback. The browser may send speech to its provider after consent. The app does not save audio or raw transcripts.
+2. Install on each supported device, confirm offline readiness, disconnect and reopen. Test adding an entry, reloading and reconnecting. Check that the live host serves the intended security headers and allows the service worker. The tests inspect the exported configuration and simulate caching.
+3. Download a backup and restore it into a separate empty browser profile. Verify the dates, count and totals before moving to a different device or web address. The file is unencrypted JSON. Keep it private.
+4. Use a dedicated browser profile on shared devices. Hiding amounts only masks the display. Browser storage can be cleared or evicted, and there is no automatic cloud recovery.
+
+These checks cover the application and generated export. They do not establish security against every threat or guarantee a response time on every device.

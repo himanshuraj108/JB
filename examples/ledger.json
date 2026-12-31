@@ -1,0 +1,41 @@
+{
+  "format": "voice-ledger",
+  "version": 1,
+  "currency": "INR",
+  "exportedAt": "2026-12-30T12:00:00.000Z",
+  "entries": [
+    {
+      "kind": "income",
+      "category": "work",
+      "amountPaise": 50000,
+      "id": "sale-0001:0",
+      "day": "2026-12-30",
+      "revision": 1,
+      "source": "voice",
+      "createdAt": "2026-12-30T12:00:00.000Z",
+      "updatedAt": "2026-12-30T12:00:00.000Z"
+    },
+    {
+      "kind": "expense",
+      "category": "food",
+      "amountPaise": 10000,
+      "id": "sale-0001:1",
+      "day": "2026-12-30",
+      "revision": 1,
+      "source": "voice",
+      "createdAt": "2026-12-30T12:00:00.000Z",
+      "updatedAt": "2026-12-30T12:00:00.000Z"
+    },
+    {
+      "kind": "expense",
+      "category": "fuel",
+      "amountPaise": 5000,
+      "id": "sale-0001:2",
+      "day": "2026-12-30",
+      "revision": 1,
+      "source": "voice",
+      "createdAt": "2026-12-30T12:00:00.000Z",
+      "updatedAt": "2026-12-30T12:00:00.000Z"
+    }
+  ]
+}

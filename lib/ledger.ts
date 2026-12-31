@@ -1,0 +1,594 @@
+/**
+ * One INR ledger. Pure domain reference. No UI, provider, audio or persistent storage.
+ * Pass the correct local day into functions to make midnight and time-zone behaviour testable.
+ */
+import type { Locale } from "./languages.ts";
+export const MAX_PAISE = 99_999_999;
+export type Category = "work" | "food" | "fuel" | "travel" | "other";
+export type Line = {
+  kind: "income" | "expense";
+  category: Category;
+  amountPaise: number;
+};
+export type Source = "voice" | "tap";
+export type Entry = Line & {
+  id: string;
+  day: string;
+  revision: number;
+  source: Source;
+  createdAt: string;
+  updatedAt: string;
+};
+type Base = { id: string; epoch: string; at: string };
+export type Command = Base &
+  (
+    | { type: "add"; day: string; lines: Line[]; source: Source }
+    | {
+        type: "edit";
+        target: string;
+        expectedRevision: number;
+        day: string;
+        line: Line;
+        source: Source;
+      }
+    | { type: "remove"; target: string; expectedRevision: number }
+  );
+export type Snapshot = {
+  epoch: string;
+  entries: Map<string, Entry>;
+  receipts: Set<string>;
+};
+export type ParseResult =
+  | { type: "draft"; lines: Line[] }
+  | { type: "query"; field: "expense" | "net" }
+  | { type: "clarify"; reason: "empty" | "unsupported" | "amount" | "limit" };
+
+function requireValue(ok: unknown, code: string): asserts ok {
+  if (!ok) throw new Error(code);
+}
+function exact(
+  obj: unknown,
+  keys: string[],
+): asserts obj is Record<string, unknown> {
+  requireValue(
+    obj &&
+      typeof obj === "object" &&
+      !Array.isArray(obj) &&
+      Object.keys(obj).length === keys.length &&
+      keys.every((k) => Object.hasOwn(obj, k)),
+    "BAD_SHAPE",
+  );
+}
+const isToken = (val: unknown): val is string =>
+  typeof val === "string" && /^[0-9a-z_-]{8,64}$/i.test(val);
+// Validate the calendar directly. Date.parse normalizes dates such as 31 April.
+// This path runs once per timestamp on a full ledger read or import.
+const monthLengths = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function validDay(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value))
+    return false;
+  const year = Number(value.slice(0, 4)),
+    month = Number(value.slice(5, 7)),
+    day = Number(value.slice(8));
+  if (!year || month < 1 || month > 12 || day < 1) return false;
+  const leap =
+    month === 2 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return day <= (leap ? 29 : monthLengths[month]);
+}
+function validTime(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length === 24 &&
+    validDay(value.slice(0, 10)) &&
+    /^T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}Z$/.test(value.slice(10))
+  );
+}
+export function validLedgerDay(day: unknown, today: string): day is string {
+  return validDay(day) && day <= today;
+}
+function checkDay(day: unknown, today: string): asserts day is string {
+  requireValue(validDay(today) && validLedgerDay(day, today), "BAD_DAY");
+}
+function checkSource(source: unknown) {
+  requireValue(source === "tap" || source === "voice", "BAD_SOURCE");
+}
+function checkLine(line: Line) {
+  exact(line, ["kind", "category", "amountPaise"]);
+  const allowed =
+    line.kind === "income"
+      ? ["work", "other"]
+      : line.kind === "expense"
+        ? ["food", "fuel", "travel", "other"]
+        : [];
+  requireValue(allowed.includes(line.category), "BAD_CATEGORY");
+  requireValue(
+    Number.isSafeInteger(line.amountPaise) &&
+      line.amountPaise >= 1 &&
+      line.amountPaise <= MAX_PAISE,
+    "BAD_AMOUNT",
+  );
+}
+export function validateEntry(row: Entry, today: string) {
+  exact(row, [
+    "id",
+    "kind",
+    "category",
+    "amountPaise",
+    "source",
+    "day",
+    "revision",
+    "createdAt",
+    "updatedAt",
+  ]);
+  requireValue(
+    typeof row.id === "string" && /^[0-9a-z_-]{8,64}:[0-3]$/i.test(row.id),
+    "BAD_ID",
+  );
+  checkDay(row.day, today);
+  checkLine({
+    kind: row.kind,
+    category: row.category,
+    amountPaise: row.amountPaise,
+  });
+  checkSource(row.source);
+  requireValue(
+    Number.isSafeInteger(row.revision) &&
+      row.revision >= 1 &&
+      row.revision < Number.MAX_SAFE_INTEGER,
+    "BAD_REVISION",
+  );
+  requireValue(
+    validTime(row.createdAt) &&
+      (row.updatedAt === row.createdAt || validTime(row.updatedAt)),
+    "BAD_TIME",
+  );
+}
+const indiaCalendar = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+export function indiaDay(date: Date): string {
+  const parts = indiaCalendar.formatToParts(date);
+  const part = (name: string) => parts.find((p) => p.type === name)?.value;
+  const result = [part("year"), part("month"), part("day")].join("-");
+  requireValue(validDay(result), "BAD_DAY");
+  return result;
+}
+export function toPaise(input: string): number {
+  const raw = input
+    .trim()
+    .replace(/^₹\s*/, "")
+    .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 2406));
+  requireValue(
+    /^(?:[0-9]{1,6}|[1-9]\d?(?:,\d{2})?,\d{3}|[1-9]\d{2},\d{3})(?:\.\d{1,2})?$/.test(
+      raw,
+    ),
+    "BAD_AMOUNT",
+  );
+  const [r, p = ""] = raw.replaceAll(",", "").split(".");
+  const n = Number(r) * 100 + Number(p.padEnd(2, "0"));
+  requireValue(
+    Number.isSafeInteger(n) && n > 0 && n <= MAX_PAISE,
+    "BAD_AMOUNT",
+  );
+  return n;
+}
+
+// Deliberately small whitelist. Unknown text always needs clarification.
+// It is safer to request a repeat than to silently discard part of a sentence.
+const aliases = new Map<string, string>([
+  ["आज", "aaj"],
+  ["मैंने", "maine"],
+  ["कमाए", "kamaye"],
+  ["कमाये", "kamaye"],
+  ["सब्जी", "sabzi"],
+  ["दूध", "doodh"],
+  ["सामान", "samaan"],
+  ["किराना", "kirana"],
+  ["खाने", "khana"],
+  ["किराया", "kiraya"],
+  ["यात्रा", "travel"],
+  ["ट्रेन", "train"],
+  ["टैक्सी", "taxi"],
+  ["रुपयों", "rupaye"],
+  ["किये", "kiye"],
+  ["कमाया", "kamaye"],
+  ["खर्चा", "kharch"],
+  ["बचे", "bache"],
+  ["कितने", "kitne"],
+  ["कुल", "kul"],
+  ["सब्ज़ी", "sabzi"],
+  ["पेट्रोल", "petrol"],
+  ["चाय", "chai"],
+  ["और", "aur"],
+  ["में", "mein"],
+  ["खर्च", "kharch"],
+  ["ख़र्च", "kharch"],
+  ["खर्चे", "kharch"],
+  ["पर", "mein"],
+  ["खाना", "khana"],
+  ["बस", "bus"],
+  ["ऑटो", "auto"],
+  ["डीजल", "diesel"],
+  ["डीज़ल", "diesel"],
+  ["सीएनजी", "cng"],
+  ["कमाई", "kamaye"],
+  ["रुपया", "rupaye"],
+  ["किए", "kiye"],
+  ["किया", "kiya"],
+  ["कितना", "kitna"],
+  ["हुआ", "hua"],
+  ["बचा", "bacha"],
+  ["रुपये", "rupaye"],
+  ["रुपए", "rupaye"],
+  ["पचास", "50"],
+  ["सौ", "sau"],
+  ["पाँच", "paanch"],
+  ["पांच", "paanch"],
+  ["pachas", "50"],
+  ["pachaas", "50"],
+  ["sabji", "sabzi"],
+  ["kamayein", "kamaye"],
+]);
+const categories = new Map<string, Category>([
+  ["kamaye", "work"],
+  ["income", "work"],
+  ["sabzi", "food"],
+  ["chai", "food"],
+  ["khana", "food"],
+  ["doodh", "food"],
+  ["kirana", "food"],
+  ["samaan", "other"],
+  ["kiraya", "other"],
+  ["travel", "travel"],
+  ["train", "travel"],
+  ["taxi", "travel"],
+  ["petrol", "fuel"],
+  ["diesel", "fuel"],
+  ["cng", "fuel"],
+  ["bus", "travel"],
+  ["auto", "travel"],
+  ["kharch", "other"],
+  ["expense", "other"],
+]);
+// Only replace complete number words. Never guess when a clause has two amounts.
+function digitNames(groups: [string, number, number][]) {
+  const dictionary = new Map<string, string>();
+  for (const [list, start, step] of groups)
+    list
+      .split(" ")
+      .forEach((w, i) => dictionary.set(w, String(start + i * step)));
+  return dictionary;
+}
+const englishDigits = digitNames([
+  [
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen",
+    0,
+    1,
+  ],
+  ["twenty thirty forty fifty sixty seventy eighty ninety", 20, 10],
+]);
+const hindiDigits = digitNames([
+  [
+    "शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस",
+    0,
+    1,
+  ],
+  ["zero ek do teen chaar paanch chhe saat aath nau dus", 0, 1],
+  ["बीस तीस चालीस पचास साठ सत्तर अस्सी नब्बे", 20, 10],
+  ["पच्चीस पैंतीस पैंतालीस", 25, 10],
+  ["पचहत्तर", 75, 1],
+  ["छः", 6, 1],
+  ["पन्द्रह", 15, 1],
+]);
+function numberWords(words: string[], hindi: boolean) {
+  const spokenDigits = hindi ? hindiDigits : englishDigits;
+  const digits: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i],
+      unit = spokenDigits.get(word);
+    if (
+      !hindi &&
+      unit &&
+      /^[2-9]0$/.test(unit) &&
+      /^[1-9]$/.test(spokenDigits.get(words[i + 1]) ?? "")
+    ) {
+      digits.push(String(Number(unit) + Number(spokenDigits.get(words[++i]))));
+      continue;
+    }
+    if (
+      unit &&
+      /^[1-9]$/.test(unit) &&
+      words[i + 1] === (hindi ? "sau" : "hundred")
+    ) {
+      digits.push(unit + "00");
+      i++;
+      continue;
+    }
+    digits.push(unit ?? (hindi && word === "sau" ? "100" : word));
+  }
+  return digits.join(" ");
+}
+function parseHindi(input: string): ParseResult {
+  if (!input.trim()) return { type: "clarify", reason: "empty" };
+  if (input.length > 300) return { type: "clarify", reason: "limit" };
+  const words = input
+    .trim()
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[?।.!]$/u, "")
+    .replace(/,\s+(?:(?:और|aur)\s+)?/gu, " aur ")
+    .split(/\s+/)
+    .map((s) => aliases.get(s) ?? s);
+  const phrase = numberWords(words, true)
+    .replace(/₹ +/g, "₹")
+    .replace(/kamaye (?=₹?[०-९0-9])/gu, "kamaye aur ")
+    .replace(/ mein aur /g, " aur ")
+    .replace(/^aaj maine /, "aaj ")
+    .replace(/^aaj kul /, "aaj ");
+  if (phrase === "aaj kitna kharch hua")
+    return { type: "query", field: "expense" };
+  if (phrase === "aaj kitna bacha" || phrase === "aaj kitne rupaye bache")
+    return { type: "query", field: "net" };
+  const parts = phrase
+    .replace(/^aaj /, "")
+    .replace(/^maine /, "")
+    .split(" aur ");
+  if (parts.length > 4) return { type: "clarify", reason: "limit" };
+  const lines: Line[] = [];
+  for (const clause of parts) {
+    const part = clause
+      .replace(
+        /^([a-z]+) mein (₹?[\d०-९.,]+(?: rupaye)?)( kharch (?:kiye|kiya))?$/,
+        "$2 $1$3",
+      )
+      .replace(
+        /^(₹?[\d०-९.,]+(?: rupaye)?) kharch (?:kiya|kiye)$/,
+        "$1 kharch",
+      );
+    const m =
+      /^(₹?[\d०-९.,]+)(?: rupaye)? ([a-z]+)(?: (?:mein )?kharch (?:kiye|kiya))?$/.exec(
+        part,
+      );
+    if (!m) return { type: "clarify", reason: "unsupported" };
+    const category = categories.get(m[2]);
+    if (!category || (category === "work" && part.includes("kharch")))
+      return { type: "clarify", reason: "unsupported" };
+    try {
+      lines.push({
+        kind: category === "work" ? "income" : "expense",
+        category,
+        amountPaise: toPaise(m[1]),
+      });
+    } catch {
+      return { type: "clarify", reason: "amount" };
+    }
+  }
+  return { type: "draft", lines };
+}
+
+// Explicit language selection keeps the UI, recognition and parsing in sync.
+// Input here is the final transcript only. No audio or network service is used.
+const englishExpenses = new Map<string, Category>([
+  ["vegetables", "food"],
+  ["groceries", "food"],
+  ["milk", "food"],
+  ["coffee", "food"],
+  ["breakfast", "food"],
+  ["dinner", "food"],
+  ["train", "travel"],
+  ["taxi", "travel"],
+  ["metro", "travel"],
+  ["tea", "food"],
+  ["food", "food"],
+  ["lunch", "food"],
+  ["petrol", "fuel"],
+  ["diesel", "fuel"],
+  ["fuel", "fuel"],
+  ["cng", "fuel"],
+  ["bus", "travel"],
+  ["travel", "travel"],
+  ["auto", "travel"],
+  ["other", "other"],
+]);
+function parseEnglish(input: string): ParseResult {
+  if (!input.trim()) return { type: "clarify", reason: "empty" };
+  if (input.length > 300) return { type: "clarify", reason: "limit" };
+  const phrase = numberWords(
+    input
+      .trim()
+      .toLowerCase()
+      .replace(/[?.]$/, "")
+      .replace(/\s+/g, " ")
+      .replace(/,\s+(?:and )?/g, " and ")
+      .replace(
+        /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(?=[a-z])/g,
+        "$1 ",
+      )
+      .split(" "),
+    false,
+  )
+    .replace(/₹ +/g, "₹")
+    .replace(
+      /(earned ₹?[\d०-९.,]+(?: rupees?)?) (?:i )?spent /,
+      "$1 and spent ",
+    );
+  if (/^how much did i spend today$/.test(phrase))
+    return { type: "query", field: "expense" };
+  if (
+    /^(?:how much is left today|what is my net today|how much did i save today)$/.test(
+      phrase,
+    )
+  )
+    return { type: "query", field: "net" };
+  const parts = phrase
+    .replace(/^today /, "")
+    .replace(/ today$/, "")
+    .split(" and ");
+  if (parts.length > 4) return { type: "clarify", reason: "limit" };
+  const lines: Line[] = [];
+  for (const part of parts) {
+    const earned = /^(?:i )?earned (₹?[\d०-९.,]+)(?: rupees?)?$/.exec(part);
+    const spent =
+      /^(?:(?:i )?spent )?(₹?[\d०-९.,]+)(?: rupees?)? (?:on )?([a-z]+)$/.exec(
+        part,
+      );
+    const expenseCategory = spent && englishExpenses.get(spent[2]);
+    if (!earned && !expenseCategory)
+      return { type: "clarify", reason: "unsupported" };
+    try {
+      if (earned)
+        lines.push({
+          kind: "income",
+          category: "work",
+          amountPaise: toPaise(earned[1]),
+        });
+      else if (spent && expenseCategory)
+        lines.push({
+          kind: "expense",
+          category: expenseCategory,
+          amountPaise: toPaise(spent[1]),
+        });
+    } catch {
+      return { type: "clarify", reason: "amount" };
+    }
+  }
+  return { type: "draft", lines };
+}
+
+export function parseFinal(input: string, locale: Locale): ParseResult {
+  if (locale === "en-IN") return parseEnglish(input);
+  if (locale === "hi-IN") return parseHindi(input);
+  throw new Error("UNSUPPORTED_LOCALE");
+}
+
+export function emptyLedger(epoch: string): Snapshot {
+  requireValue(isToken(epoch), "BAD_EPOCH");
+  return { epoch, entries: new Map(), receipts: new Set() };
+}
+// Call only from the explicit confirmation handler. This reference model clones
+// memory to simulate all-or-nothing changes. Production checks touched keys only
+// inside one IndexedDB readwrite transaction in db.ts.
+export function apply(s: Snapshot, c: Command, today: string): Snapshot {
+  requireValue(c.epoch === s.epoch, "STALE_PROFILE");
+  requireValue(isToken(c.id) && validTime(c.at), "BAD_COMMAND");
+  if (s.receipts.has(c.id)) return s; // reread persisted state, never reapply
+  const entries = new Map(s.entries);
+  const receipts = new Set(s.receipts);
+  if (c.type === "add") {
+    exact(c, ["id", "epoch", "at", "type", "day", "lines", "source"]);
+    checkDay(c.day, today);
+    checkSource(c.source);
+    requireValue(
+      Array.isArray(c.lines) && c.lines.length >= 1 && c.lines.length <= 4,
+      "BAD_BATCH",
+    );
+    for (const [i, line] of c.lines.entries()) {
+      checkLine(line);
+      const id = c.id + ":" + i;
+      requireValue(!entries.has(id), "ID_COLLISION");
+      entries.set(id, {
+        ...line,
+        id,
+        day: c.day,
+        revision: 1,
+        source: c.source,
+        createdAt: c.at,
+        updatedAt: c.at,
+      });
+    }
+  } else if (c.type === "edit" || c.type === "remove") {
+    const fields = ["id", "epoch", "at", "type", "target", "expectedRevision"];
+    exact(c, c.type === "edit" ? [...fields, "line", "day", "source"] : fields);
+    const old = entries.get(c.target);
+    requireValue(old, "MISSING");
+    requireValue(old.revision === c.expectedRevision, "CONFLICT");
+    if (c.type === "remove") entries.delete(c.target);
+    else {
+      checkDay(c.day, today);
+      checkSource(c.source);
+      checkLine(c.line);
+      const revised = {
+        ...old,
+        ...c.line,
+        day: c.day,
+        revision: old.revision + 1,
+        updatedAt: c.at,
+        source: c.source,
+      };
+      validateEntry(revised, today);
+      entries.set(old.id, revised);
+    }
+  } else throw new Error("BAD_COMMAND");
+  receipts.add(c.id);
+  return { epoch: s.epoch, entries, receipts };
+}
+export function totals(rows: Iterable<Entry>, from: string, until: string) {
+  requireValue(validDay(from) && validDay(until) && from < until, "BAD_RANGE");
+  let income = 0,
+    expense = 0,
+    count = 0;
+  for (const e of rows) {
+    if (e.day < from || e.day >= until) continue;
+    if (e.kind === "income") income += e.amountPaise;
+    else expense += e.amountPaise;
+    count++;
+    requireValue(
+      Number.isSafeInteger(income) && Number.isSafeInteger(expense),
+      "TOTAL_OVERFLOW",
+    );
+  }
+  return { income, expense, net: income - expense, count };
+}
+export function backup(s: Snapshot, at: string, today: string): string {
+  requireValue(validTime(at), "BAD_TIME");
+  const entries = [...s.entries.values()];
+  entries.forEach((e) => validateEntry(e, today));
+  const text = JSON.stringify({
+    format: "voice-ledger",
+    version: 1,
+    currency: "INR",
+    exportedAt: at,
+    entries,
+  });
+  requireValue(
+    entries.length <= 50000 &&
+      text.length <= 16777216 &&
+      new TextEncoder().encode(text).length <= 16777216,
+    "BACKUP_LIMIT",
+  );
+  return text;
+}
+// Stage into a fresh, detached snapshot. The UI still needs a count/totals
+// preview, confirmation and a final atomic check that the target remains empty.
+export function previewRestore(
+  text: string,
+  nextEpoch: string,
+  today: string,
+): Snapshot {
+  requireValue(
+    text.length <= 16777216 &&
+      new TextEncoder().encode(text).length <= 16777216,
+    "BACKUP_LIMIT",
+  );
+  const v = JSON.parse(text);
+  exact(v, ["format", "version", "currency", "exportedAt", "entries"]);
+  requireValue(
+    v.format === "voice-ledger" &&
+      v.version === 1 &&
+      v.currency === "INR" &&
+      validTime(v.exportedAt) &&
+      Array.isArray(v.entries),
+    "BAD_BACKUP",
+  );
+  requireValue(v.entries.length <= 50000, "BACKUP_LIMIT");
+  const out = emptyLedger(nextEpoch);
+  for (const item of v.entries) {
+    validateEntry(item, today);
+    requireValue(!out.entries.has(item.id), "DUPLICATE_ID");
+    out.entries.set(item.id, item);
+  }
+  return out;
+}

@@ -1,0 +1,10 @@
+node_modules
+.next
+.vercel
+out
+.sites-runtime
+*.tsbuildinfo
+*.log
+.env*
+next-env.d.ts
+ledger-*.json

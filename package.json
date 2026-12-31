@@ -1,0 +1,42 @@
+{
+  "name": "jebboli",
+  "private": true,
+  "version": "1.1.0",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "next build --webpack && node scripts/offline.mjs",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.mjs",
+    "bench": "node scripts/bench.mjs",
+    "test:export": "node --test checks/static-export.test.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run test:export"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/lora": "^5.2.0",
+    "@fontsource-variable/noto-sans-devanagari": "^5.2.0",
+    "@fontsource/eczar": "^5.2.0",
+    "idb": "^8.0.3",
+    "lucide-react": "^0.562.0",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "fake-indexeddb": "^6.2.4",
+    "jsdom": "^27.4.0",
+    "postcss": "^8.5.6",
+    "prettier": "^3.6.2",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3"
+  },
+  "type": "module"
+}

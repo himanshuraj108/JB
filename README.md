@@ -1,1 +1,85 @@
 # JB
+
+JebBoli · जेब बोली
+
+**Version 1.1.0** · English and Hindi · India
+
+JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
+
+A mobile-first personal income and expense ledger for India. The app uses Next.js App Router, TypeScript, React and Tailwind CSS. Entries and preferences stay in IndexedDB on the current device and browser profile. It has no account database, API key, analytics or paid recognition SDK.
+
+## Deploy on Vercel
+
+1. Open [New Project](https://vercel.com/new) and import `himanshuraj108/JB` from GitHub.
+2. Use the repository root (`./`) and production branch `main`. Leave the command and output overrides off. No environment variables or API keys are needed.
+3. Tap **Deploy**. Open the production HTTPS address on your phone. Check that you can add and edit a test entry. Once Settings shows offline readiness, disconnect and reopen the same address.
+
+The **Other** preset in [vercel.json](vercel.json) is intentional. Vercel runs the Next.js static build on Node.js 24, checks the export and serves the files in `.vercel/output/static`. The build generates the response headers and service worker together, including a new script policy for each release. See [Vercel's Build Output API](https://vercel.com/docs/build-output-api).
+
+Keep one production address. If you have entries on another address, export a backup there and restore it into an empty ledger on the new address. Keep the backup private and out of Git.
+
+## Start locally
+
+Use Node.js 24 with npm. Open a terminal in the folder that contains package.json.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Choose English or हिंदी. A new ledger is empty. To see a three-entry example, open Settings, then How to use, then tap the sentence about 500 rupees. Tap Discard when you have checked it. The app only adds entries when you press Save.
+
+## Quick check
+
+1. Add ₹500 as Work income, ₹100 as a Food expense and ₹50 as a Fuel expense. The balance should be ₹350.
+2. Change the language from the top of Home. Confirm that the same three rows appear after a reload.
+3. Open Fuel in History, edit the amount to ₹60, review and save. The balance should now be ₹340.
+4. Look at the monthly report and select Food to see its entries. The history filter can be cleared.
+5. Under Settings, choose Backup & restore and download the file. Restore into a separate empty browser profile to check it. The file is plain JSON and anyone holding a copy can read it.
+
+## आवाज़ से हिसाब
+
+होम पर माइक दबाएँ और अनुमति देने से पहले जानकारी पढ़ें। “आज 50 रुपये चाय में खर्च किए” या “आज कितना खर्च हुआ?” बोलकर देखें। रकम जाँचें और फिर सेव करें। माइक उपलब्ध न हो तो कमाई या खर्च चुनकर रकम खुद भरें।
+
+## Voice and privacy
+
+- Try “I spent 50 rupees on tea”, “I earned 500, spent 100 on vegetables and 50 on petrol”, “How much did I spend today?” or “How much is left today?” Recognition accepts a limited set of phrases. A query never creates an entry.
+- Recognition uses the browser’s speech service after consent. The browser may send audio to its provider. The app never saves the recording or raw transcript. Dynamic readout and sample playback need an installed local voice for the selected language.
+- The input language, screen labels and example phrases switch together. Phone permission prompts, dates in native pickers, installation and voices depend on the browser and device. Use HTTPS or localhost for voice and offline support.
+- One browser profile shares one ledger. Hiding balances is a display feature. People who can use your browser can access its records. Clearing site data, switching origins or losing the phone can remove access. Back up often.
+- India calendar dates use Asia/Kolkata. All money is stored in integer paise. Each entry accepts ₹0.01 through ₹9,99,999.99. The pilot supports 50,000 entries with backups up to 16 MiB.
+- There is no bank connection, payments integration, automatic cloud sync, advertising or revenue collection.
+
+## Check and build
+
+```sh
+npm run check
+npm audit
+npm run bench
+npm run bench -- 49995
+```
+
+The check command runs TypeScript, the test suite, a production build and the export checks. The two optional benchmarks use an isolated in-memory database. The larger run adds five entries to 49,995, checks the totals, then verifies that an additional entry is refused. See [QA.md](QA.md) for results and device checks.
+
+The build creates a static site in `out/`. Serve that directory at the root of a dedicated HTTPS origin. Opening index.html directly from a file manager will not load the app. The service worker is active only in a production build. It caches the application shell and same-origin assets. The ledger and backups stay outside the asset cache. Check Settings for the offline-ready status before disconnecting. Keep the same origin for future versions.
+
+The same policy is written to `out/_headers` for other hosts that support this format. Verify the response headers on the live site. If a phone browser cannot offer installation, use a bookmark.
+
+## Project map
+
+| Path | Contents |
+| --- | --- |
+| app | Page, app shell, responsive styles and Tailwind theme |
+| components/DailyLedger.tsx | Navigation, microphone lifecycle, confirmed commands and cross-tab refresh |
+| components/Entries.tsx | Keypad, review, correction and deletion |
+| components/Overview.tsx | Home, history, reports and saved summary |
+| components/Preferences.tsx | Privacy, backups, help and installation |
+| components/Voice.tsx | Consent, listening, retry and voice results |
+| lib | English and Hindi text, date helpers, speech adapters, phrase rules and IndexedDB |
+| public | App icons, manifest, local fonts and their licences |
+| scripts | Local launch, offline build and storage benchmark |
+| tests | Ledger, calendar, translation, speech, database and component flow tests |
+| checks | Generated assets, policy declarations and simulated offline behavior |
+| examples/ledger.json | Fictional data for 30 December 2026. Use an empty profile and select that date in reports. |
+
+Before a public pilot, test real speech input in both languages, microphone denial, offline reopening and download/restore on your target devices. The browser check used desktop Chrome. Automated microphone tests use simulated recognition events.
