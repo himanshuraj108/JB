@@ -131,7 +131,7 @@ export function Settings({
         </Notice>
       </div>
       <p className="mt-6 text-sm text-center">
-        {l("app")} · {l("version")} 1.2.1
+        {l("app")} · {l("version")} 1.2.2
         {offlineReady && <span className="block mt-1">{l("ready")}</span>}
       </p>
       {erase && (

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
+import { inflateSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 const dist = new URL("../out/", import.meta.url);
@@ -127,6 +128,31 @@ test("Static export has a self-contained app, local icons and correctly sized in
   for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g))
     assert.ok(match[1].startsWith("/"), match[1]);
 });
+test("Launcher images are transparent and both original logo variants ship offline", () => {
+  for (const path of ["icons/ledger.svg", "icons/ledger-light.svg"]) {
+    assert.ok(worker.includes("/" + path));
+    assert.doesNotMatch(read(path), /<(rect|text)\b/);
+  }
+  const manifest = JSON.parse(read("manifest.webmanifest"));
+  for (const src of [
+    ...manifest.icons.map((i) => i.src),
+    "/icons/mark-180.png",
+  ]) {
+    const png = readFileSync(new URL(src.slice(1), dist));
+    assert.equal(png[24], 8);
+    assert.equal(png[25], 6); // RGBA
+    const blocks = [];
+    for (let pos = 8; pos < png.length;) {
+      const size = png.readUInt32BE(pos);
+      if (png.toString("ascii", pos + 4, pos + 8) === "IDAT")
+        blocks.push(png.subarray(pos + 8, pos + 8 + size));
+      pos += 12 + size;
+    }
+    // The first pixel has no neighbours, so every PNG filter preserves its alpha.
+    assert.equal(inflateSync(Buffer.concat(blocks))[4], 0, src);
+  }
+});
+
 test("Declared security headers cover every inline script and limit framing and permissions", () => {
   const scripts = headers.match(/script-src ([^;]+)/)?.[1] ?? "";
   assert.match(scripts, /'self'/);
@@ -231,7 +257,7 @@ test("Worker leaves other origins, mutations, account paths, partial content and
     ["/", { method: "POST" }],
     ["/", { headers: new Headers({ RSC: "1" }) }],
     ["/", { headers: new Headers({ Range: "bytes=0-1" }) }],
-    ["/icons/192.png?change=1", { mode: "cors" }],
+    ["/icons/mark-192.png?change=1", { mode: "cors" }],
   ])
     assert.equal(w.request(url, init), undefined);
   assert.equal(w.calls.length, 0);

@@ -2,7 +2,7 @@
 
 JebBoli · जेब बोली
 
-**Version 1.2.1** · English and Hindi · India
+**Version 1.2.2** · English and Hindi · India
 
 JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
 

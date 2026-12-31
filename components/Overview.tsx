@@ -28,7 +28,7 @@ import {
 } from "@/lib/dates";
 import { validLedgerDay, type Category, type Entry } from "@/lib/ledger";
 import {
-  Brand,
+  Mark,
   Switcher,
   Round,
   Action,
@@ -95,7 +95,7 @@ export function Home({ installButton }: { installButton: React.ReactNode }) {
     <div className="dashboard" role="main">
       <div className="balance">
         <div className="mobile-brand">
-          <Brand />
+          <Mark light size={44} alt={l("app")} />
           {installButton}
           <Switcher />
         </div>

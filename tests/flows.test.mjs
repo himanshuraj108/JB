@@ -129,6 +129,25 @@ async function offerInstall(prompt, userChoice) {
   assert.ok(event.defaultPrevented);
 }
 
+test("The logo is just the mark in both languages and remains accessible", async () => {
+  const light = "/icons/ledger-light.svg",
+    regular = "/icons/ledger.svg";
+  assert.equal(el(".install-cover header img").getAttribute("src"), light);
+  assert.equal(el(".phone-app img").getAttribute("src"), regular);
+  assert.equal(el(".phone-app").textContent.trim(), "");
+  await press("हिंदी");
+  assert.equal(el(".install-cover header img").alt, "जेब बोली");
+  await press("ब्राउज़र में जारी रखें");
+  assert.equal(el(".cover-content h1 img").getAttribute("src"), light);
+  await press("English");
+  assert.equal(el(".mobile-brand img").getAttribute("src"), light);
+  assert.equal(el(".desktop-header img").getAttribute("src"), regular);
+  assert.equal(el(".desktop-header img").alt, "JebBoli");
+  await press("Settings", ".mobile-nav");
+  await press("Install app");
+  assert.equal(el("main img").getAttribute("src"), regular);
+});
+
 test("A new visitor must decide first. Browser choice survives a reload and Settings offers installation", async () => {
   assert.ok(el(".install-start"));
   assert.ok(!el(".welcome, .shell"));

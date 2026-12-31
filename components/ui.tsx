@@ -74,32 +74,25 @@ export function useUI() {
   if (!c) throw Error("missing context");
   return c;
 }
-export function Mark({ size = 26 }: { size?: number }) {
+export function Mark({
+  size,
+  light = false,
+  alt = "",
+  className,
+}: {
+  size: number;
+  light?: boolean;
+  alt?: string;
+  className?: string;
+}) {
   return (
     <img
-      src="/icons/ledger.svg"
+      src={light ? "/icons/ledger-light.svg" : "/icons/ledger.svg"}
       width={size}
       height={size}
-      alt=""
-      aria-hidden="true"
+      alt={alt}
+      className={className}
     />
-  );
-}
-export function Brand() {
-  const { hi, l } = useUI();
-  const name = hi ? "hi" : "en";
-  return (
-    <span className="wordmark">
-      <picture>
-        <source media="(min-width: 820px)" srcSet={"/icons/" + name + ".svg"} />
-        <img
-          src={"/icons/" + name + "-light.svg"}
-          alt={l("app")}
-          width={152}
-          height={39}
-        />
-      </picture>
-    </span>
   );
 }
 export function Action({

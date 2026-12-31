@@ -1,4 +1,14 @@
-# JebBoli 1.2.1 verification
+# JebBoli 1.2.2 verification
+
+31 December 2026 · Node.js 24.24.0
+
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed with 82 application tests and 8 export tests. No tests failed or were skipped.
+
+- The symbol appears on its own on startup, installation, language selection and both Home headers. The English and Hindi names remain available to screen readers.
+- The four launcher PNGs have transparent margins. All visible pixels in the maskable icon fit within the central safe circle. Phone launchers can add their own background.
+- Reviewed the local Chrome preview at widths of 320 and 390 pixels. The production export contains both SVG variants and all four PNGs for offline use.
+
+## Previous verification for 1.2.1
 
 31 December 2026 · Node.js 24.24.0 · npm 11.21.3
 

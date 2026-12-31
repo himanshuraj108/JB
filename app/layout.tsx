@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description:
     "Record income and spending on this device in English or Hindi. रोज़ की कमाई और खर्च का हिसाब रखें।",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icons/ledger.svg", apple: "/icons/180.png" },
+  icons: { icon: "/icons/ledger.svg", apple: "/icons/mark-180.png" },
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = {

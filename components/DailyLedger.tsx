@@ -40,7 +40,6 @@ import {
   Action,
   Sheet,
   Mark,
-  Brand,
   Switcher,
   LanguageList,
   type Screen,
@@ -66,12 +65,7 @@ function Choose({ installButton }: { installButton: React.ReactNode }) {
       <div className="cover">
         <div className="cover-content">
           <h1>
-            <img
-              src="/icons/brand.svg"
-              width={370}
-              height={119}
-              alt="JebBoli · जेब बोली"
-            />
+            <Mark light size={144} alt="JebBoli · जेब बोली" />
           </h1>
           {installButton}
         </div>
@@ -129,9 +123,7 @@ export default function DailyLedger() {
   if (installation.entry === "checking")
     return (
       <main className="loading-page" aria-busy="true">
-        <Mark size={42} />
-        <span>JebBoli</span>
-        <span lang="hi-IN">जेब बोली</span>
+        <Mark size={80} alt="JebBoli · जेब बोली" />
       </main>
     );
   if (installation.entry === "choose")
@@ -671,10 +663,8 @@ function Ledger({ installation }: { installation: Installation }) {
   if (failure || !data)
     return (
       <main className="loading-page">
-        <div className="text-brand">
-          <Mark size={42} />
-        </div>
-        {failure ? (
+        <Mark size={80} alt="JebBoli · जेब बोली" />
+        {failure && (
           <>
             <h1>
               {label("en-IN", failure === "blocked" ? "blocked" : "noStorage")}
@@ -683,11 +673,6 @@ function Ledger({ installation }: { installation: Installation }) {
               {label("hi-IN", failure === "blocked" ? "blocked" : "noStorage")}
             </p>
             <Action onClick={() => load(true)}>Retry · फिर कोशिश करें</Action>
-          </>
-        ) : (
-          <>
-            <span>JebBoli</span>
-            <span lang="hi-IN">जेब बोली</span>
           </>
         )}
       </main>
@@ -814,7 +799,7 @@ function Ledger({ installation }: { installation: Installation }) {
           <header className="desktop-header" inert={busy}>
             <div>
               <button onClick={() => go("home")}>
-                <Brand />
+                <Mark size={52} alt={l("app")} />
               </button>
               <Navigation active={activeTab} />
               {screen === "home" && installButton}

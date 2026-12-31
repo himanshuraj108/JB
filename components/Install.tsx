@@ -13,7 +13,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { label, type Locale } from "@/lib/languages";
-import { Action, Head, useUI } from "./ui";
+import { Action, Head, Mark, useUI } from "./ui";
 import type { Installation } from "./useInstallation";
 
 export function InstallGuide({ locale }: { locale: Locale }) {
@@ -203,7 +203,7 @@ function InstallOptions({
   );
 }
 
-function HomeScreen({ name }: { name: string }) {
+function HomeScreen() {
   return (
     <div className="install-art" aria-hidden="true">
       <div className="install-phone">
@@ -214,8 +214,7 @@ function HomeScreen({ name }: { name: string }) {
           <BatteryFull />
         </div>
         <div className="phone-app">
-          <img src="/icons/192.png" width="96" height="96" alt="" />
-          <b>{name}</b>
+          <Mark size={108} />
         </div>
         <div className="phone-dock">
           <Phone />
@@ -235,12 +234,7 @@ export function InstallWelcome({ installation }: Props) {
     <main className="install-start" lang={locale}>
       <div className="install-cover">
         <header>
-          <img
-            src={hi ? "/icons/hi-light.svg" : "/icons/en-light.svg"}
-            width="152"
-            height="39"
-            alt={name}
-          />
+          <Mark light size={52} alt={name} />
           <button
             type="button"
             lang={hi ? "en-IN" : "hi-IN"}
@@ -252,7 +246,7 @@ export function InstallWelcome({ installation }: Props) {
             {hi ? "English" : "हिंदी"}
           </button>
         </header>
-        <HomeScreen name={name} />
+        <HomeScreen />
       </div>
       <div className="install-sheet">
         <InstallOptions installation={installation} locale={locale} welcome />
@@ -266,13 +260,7 @@ export function InstallPage({ installation }: Props) {
   return (
     <main className="page centered-page">
       <Head title={l("install")} />
-      <img
-        className="mt-10 mb-6 rounded-2xl"
-        width={84}
-        height={84}
-        alt=""
-        src="/icons/192.png"
-      />
+      <Mark size={84} className="mt-10 mb-6" />
       {installation.entry === "installed" ? (
         <div role="status" className="flex items-center gap-2 text-brand">
           <CheckCircle2 aria-hidden />

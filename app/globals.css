@@ -247,9 +247,6 @@ small {
   font-weight: 650;
   padding: 25px;
 }
-.loading-page svg {
-  --book-spine: white;
-}
 .welcome {
   min-height: 100svh;
   display: flex;
@@ -265,24 +262,14 @@ small {
   min-height: clamp(238px, 32svh, 310px);
   align-items: center;
 }
-.cover-content svg {
-  margin-bottom: 1.65rem;
-  width: 42px;
-  height: 45px;
+.cover-content {
+  display: grid;
+  justify-items: center;
+  width: 100%;
 }
-.cover-content h1 {
-  font-family: Lora, serif;
-  font-size: clamp(2.45rem, 11.6vw, 3.5rem);
-  letter-spacing: -0.055em;
-  line-height: 1.18;
-}
-.cover-content div {
-  font-family: Eczar, Devanagari, serif;
-  line-height: 1.25;
-  font-size: clamp(1.8rem, 8.2vw, 2.6rem);
-  font-weight: 700;
-  color: #f3f2ff;
-  margin-top: 0.54em;
+.cover-content h1 img {
+  width: clamp(90px, 15svh, 144px);
+  height: auto;
 }
 .language-choice {
   border-radius: 22px 22px 0 0;
@@ -371,20 +358,6 @@ small {
 }
 .desktop-header {
   display: none;
-}
-.wordmark {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: Lora, Eczar, serif;
-  font-weight: 720;
-  font-size: 1.35rem;
-  letter-spacing: -0.046em;
-}
-.wordmark:lang(hi) {
-  font-family: Eczar, Lora, serif;
-  font-size: 1.48rem;
-  letter-spacing: 0;
 }
 .mobile-nav {
   position: fixed;
@@ -1230,9 +1203,6 @@ textarea {
   text-align: center;
 }
 @media (max-width: 410px) {
-  .wordmark {
-    font-size: 1.2rem;
-  }
   .mobile-brand {
     gap: 4px;
   }
@@ -1269,15 +1239,6 @@ textarea {
   }
 }
 @media (max-width: 360px) {
-  .cover-content h1 {
-    font-size: 2.23rem;
-  }
-  .wordmark {
-    font-size: 1.08rem;
-  }
-  .wordmark:lang(hi) {
-    font-size: 1.23rem;
-  }
   .mobile-brand button {
     font-size: 0.9rem;
   }
@@ -1374,11 +1335,6 @@ textarea {
     min-height: 205px;
     padding: 26px 7% 44px;
   }
-  .cover-content svg {
-    margin-bottom: 17px;
-    width: 35px;
-    height: 38px;
-  }
   .language-choice {
     padding-top: 31px;
   }
@@ -1402,11 +1358,6 @@ textarea {
     max-width: 620px;
     margin: auto;
   }
-  .cover-content {
-    max-width: 448px;
-    width: 100%;
-    margin: auto;
-  }
   .page {
     max-width: 620px;
   }
@@ -1425,8 +1376,11 @@ textarea {
     grid-template-columns: 47% 53%;
     min-height: 100dvh;
   }
+  .cover-content h1 img {
+    width: clamp(160px, 17vw, 238px);
+  }
   .cover {
-    padding: 12% 10% 12% 14%;
+    padding: 12% 10%;
     min-height: 100%;
     isolation: isolate;
   }
@@ -1450,17 +1404,6 @@ textarea {
     width: clamp(34px, 3.2vw, 64px);
     background: var(--gold);
     clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 83%, 0% 100%);
-  }
-  .cover-content svg {
-    width: clamp(55px, 5.3vw, 90px);
-    height: auto;
-    margin-bottom: 2.4rem;
-  }
-  .cover-content h1 {
-    font-size: clamp(2.75rem, 5.36vw, 6.7rem);
-  }
-  .cover-content div {
-    font-size: clamp(2.2rem, 3.62vw, 4.6rem);
   }
   .language-choice {
     border-radius: 0;
@@ -1506,14 +1449,6 @@ textarea {
     width: min(1120px, 94%);
     margin: auto;
     gap: 20px;
-  }
-  .desktop-header .wordmark {
-    font-size: 1.48rem;
-    color: var(--ink);
-  }
-  .desktop-header .wordmark svg {
-    color: var(--brand);
-    --book-spine: white;
   }
   .desktop-header .main-nav {
     display: flex;
@@ -1660,12 +1595,6 @@ textarea {
   .desktop-header > div {
     gap: 12px;
   }
-  .wordmark {
-    white-space: nowrap;
-  }
-  .desktop-header .wordmark {
-    font-size: 1.22rem;
-  }
   .balance,
   .dock {
     padding-left: 23px;
@@ -1762,12 +1691,7 @@ body:has(dialog[open]) .toast-layer {
   display: none;
 }
 
-/* Outlined bilingual brand artwork preserves both scripts on small screens. */
-.cover-content {width: min(100%, 23rem)}
-.cover-content h1 img {width: 100%;height: auto}
-.wordmark picture {display:block}
-.wordmark img {width:clamp(7.65rem, 37vw, 9.5rem); height:auto}
-.date-bar b,.review-line .cash {overflow-wrap:anywhere}
-@media (min-width:820px) and (max-width:970px) {
- .desktop-header .wordmark img {width:7.5rem}
+.date-bar b,
+.review-line .cash {
+  overflow-wrap: anywhere;
 }
