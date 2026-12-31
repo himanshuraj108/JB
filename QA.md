@@ -1,8 +1,18 @@
-# JebBoli 1.1.0 verification
+# JebBoli 1.2.0 verification
 
 31 December 2026 · Node.js 24.24.0 · npm 11.21.3
 
-## Results
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed. All 78 application tests and 7 static export tests passed with no skips. The build includes an offline shell and the Vercel output with versioned asset URLs.
+
+- Desktop Chrome and mobile-sized views at 320 × 568, 360 × 740 and 390 × 844 showed both first-visit choices. The Hindi switch, manual instructions, continuing in the browser, reload, cross-tab access and the Settings install option were checked in the local preview.
+- Thirteen new component tests cover first entry, native prompt results including cancellation and retry, installation before and after entering the ledger, standalone display, installed-app detection, uninstall, unavailable storage and existing entries. The browser installation events and device APIs in these tests are simulated.
+- On a physical Android phone and iPhone, confirm installation on the production HTTPS address, launch from the home screen and verify offline reopening. On a separate browser profile, cancel installation, continue in the browser and retry from Settings.
+
+## Previous verification for 1.1.0
+
+31 December 2026 · Node.js 24.24.0 · npm 11.21.3
+
+### Results
 
 | Check | Result |
 | --- | --- |
@@ -14,9 +24,9 @@
 | npm audit on the lockfile, including development packages | 0 known vulnerabilities reported at the time of the run |
 | Desktop Chrome on a local development preview | Verified the Hindi and English workflow below |
 
-Run `npm ci` and `npm run check` to repeat all 72 automated tests. Run `npm audit` for a current advisory check.
+The 1.1.0 suite included 72 automated tests. Run `npm audit` for a current advisory check.
 
-## What was exercised
+### What was exercised
 
 - In Chrome, enter ₹500 of income with the Hindi keypad, type ₹150 of expenses, change to English and edit the expense to ₹120.25. The review screen, the saved summary, the reloaded dashboard, History and Reports all showed the expected ₹379.75 balance. Cancel a deletion, delete each test entry and return to Hindi. Earlier records remained visible in History.
 - Component tests exercise double taps, editing and backing out, paise, Devanagari digits, invalid dates, dashboard privacy, offline manual entry, filters, consent revocation, late microphone events, backup preview and download. The file download test inspects the generated JSON before handing it to the simulated browser.
@@ -25,7 +35,7 @@ Run `npm ci` and `npm run check` to repeat all 72 automated tests. Run `npm audi
 - The Vercel tests compare the packaged files with the static export and check the generated response headers. To exercise versioned asset URLs, run `NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` in a POSIX shell.
 - In Chromium, serve the production files with their generated headers, wait for the service worker, add ₹500 income in Hindi and switch to English. Stop the server, turn off networking, reopen the app and add a ₹120.25 expense. A fresh tab on the same origin showed ₹379.75 offline. Both the Vercel CLI output and a build with tagged asset URLs passed this check.
 
-## Storage timings
+### Storage timings
 
 The same Node environment and simulated IndexedDB were used for the original and updated versions. Values are in milliseconds. The stress run started with 49,995 records and ended at 50,000.
 

@@ -50,14 +50,9 @@ import {
 import { Home, History, Reports, Saved, type BookFilter } from "./Overview";
 import { Editor, Review, Details, type Draft, type FormState } from "./Entries";
 import { VoiceError, Consent, Listening, Answer } from "./Voice";
-import {
-  Settings,
-  Privacy,
-  Backup,
-  Install,
-  Help,
-  type InstallEvent,
-} from "./Preferences";
+import { Settings, Privacy, Backup, Help } from "./Preferences";
+import { InstallPage, InstallWelcome } from "./Install";
+import { useInstallation, type Installation } from "./useInstallation";
 
 function Choose() {
   const { update, busy, say } = useUI();
@@ -124,9 +119,23 @@ function Navigation({ active }: { active: Screen }) {
   );
 }
 export default function DailyLedger() {
+  const installation = useInstallation();
+  if (installation.entry === "checking")
+    return (
+      <main className="loading-page" aria-busy="true">
+        <Mark size={42} />
+        <span>JebBoli</span>
+        <span lang="hi-IN">जेब बोली</span>
+      </main>
+    );
+  if (installation.entry === "choose")
+    return <InstallWelcome installation={installation} />;
+  return <Ledger installation={installation} />;
+}
+
+function Ledger({ installation }: { installation: Installation }) {
   const [data, setData] = useState<State | null>(null),
-    [failure, setFailure] = useState(""),
-    [ready, setReady] = useState(false);
+    [failure, setFailure] = useState("");
   const [screen, setScreen] = useState<Screen>("home"),
     [panel, setPanel] = useState<Panel>(null);
   const [today, setToday] = useState(""),
@@ -141,7 +150,6 @@ export default function DailyLedger() {
   const [speechError, setSpeechError] = useState<MessageKey>("unclear"),
     [transcript, setTranscript] = useState(""),
     [query, setQuery] = useState<"net" | "expense">("expense");
-  const [pendingInstall, setInstall] = useState<InstallEvent | null>(null);
   const [note, setNote] = useState(""),
     [speaking, setSpeaking] = useState(false);
   const channel = useRef<BroadcastChannel | null>(null),
@@ -375,11 +383,6 @@ export default function DailyLedger() {
       if (!navigator.onLine && viewRef.current === "voice")
         voiceFailure("offline");
     };
-    const install = (e: Event) => {
-      e.preventDefault();
-      setInstall(e as InstallEvent);
-    };
-    const installed = () => setInstall(null);
     const pop = () => {
       if (
         viewRef.current !== "home" ||
@@ -401,19 +404,10 @@ export default function DailyLedger() {
     window.addEventListener("focus", refresh);
     window.addEventListener("online", network);
     window.addEventListener("offline", network);
-    window.addEventListener("beforeinstallprompt", install);
-    window.addEventListener("appinstalled", installed);
     window.addEventListener("popstate", pop);
     try {
       window.speechSynthesis?.getVoices();
     } catch {}
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      void navigator.serviceWorker
-        .register("/sw.js", { updateViaCache: "none" })
-        .then(() => navigator.serviceWorker.ready)
-        .then(() => setReady(true))
-        .catch(() => {});
-    }
     return () => {
       ++readId.current;
       channel.current?.close();
@@ -425,8 +419,6 @@ export default function DailyLedger() {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", network);
       window.removeEventListener("offline", network);
-      window.removeEventListener("beforeinstallprompt", install);
-      window.removeEventListener("appinstalled", installed);
       window.removeEventListener("popstate", pop);
     };
   }, []);
@@ -739,7 +731,12 @@ export default function DailyLedger() {
           />
         );
       case "settings":
-        return <Settings install={pendingInstall} offlineReady={ready} />;
+        return (
+          <Settings
+            installed={installation.entry === "installed"}
+            offlineReady={installation.offlineReady}
+          />
+        );
       case "help":
         return <Help />;
       case "privacy":
@@ -747,9 +744,7 @@ export default function DailyLedger() {
       case "backup":
         return <Backup />;
       case "install":
-        return (
-          <Install install={pendingInstall} clear={() => setInstall(null)} />
-        );
+        return <InstallPage installation={installation} />;
       case "edit":
         return <Editor form={form} review={review} />;
       case "review":

@@ -108,6 +108,9 @@ test("Static export has a self-contained app, local icons and correctly sized in
   assert.match(html, /JebBoli/);
   assert.equal(m.id, "/");
   assert.equal(m.display, "standalone");
+  assert.deepEqual(m.related_applications, [
+    { platform: "webapp", url: "/manifest.webmanifest", id: m.id },
+  ]);
   assert.ok(m.icons.some((i) => i.purpose === "maskable"));
   for (const item of m.icons) {
     const data = readFileSync(new URL(item.src.slice(1), dist));

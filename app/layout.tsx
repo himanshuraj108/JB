@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./install.css";
 export const metadata: Metadata = {
   title: "JebBoli · जेब बोली",
   description:

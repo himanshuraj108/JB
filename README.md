@@ -2,11 +2,20 @@
 
 JebBoli · जेब बोली
 
-**Version 1.1.0** · English and Hindi · India
+**Version 1.2.0** · English and Hindi · India
 
 JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
 
-A mobile-first personal income and expense ledger for India. The app uses Next.js App Router, TypeScript, React and Tailwind CSS. Entries and preferences stay in IndexedDB on the current device and browser profile. It has no account database, API key, analytics or paid recognition SDK.
+A mobile-first personal income and expense ledger for India. The app uses Next.js App Router, TypeScript, React and Tailwind CSS. Entries and ledger preferences stay in IndexedDB on the current device and browser profile. It has no account database, API key, analytics or paid recognition SDK.
+
+## First visit and installation
+
+Choose **Install app** or **Continue in browser** before opening the ledger. Use the language button to switch the welcome page between English and हिंदी. The app still asks new users to choose their ledger language after this step. Existing users keep their entries and saved language.
+
+- **Install app** opens the browser’s installation dialog when available. Cancelling keeps you on the first screen. If the browser needs manual installation, follow the instructions and launch JebBoli from the new icon.
+- **Continue in browser** opens JebBoli immediately. You can return to **Settings → Install app** or **सेटिंग्स → ऐप इंस्टॉल करें** at any time in the browser.
+- Opening the installed app skips this screen and hides the install option. Supported browsers also check whether JebBoli is already installed. A new browser installation offer restores the option after uninstalling.
+- The first-visit choice is saved separately in local storage for this site and browser profile. If storage is blocked, you may need to choose again on your next visit. No ledger entries are stored in this preference.
 
 ## Deploy on Vercel
 
@@ -27,7 +36,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Choose English or हिंदी. A new ledger is empty. To see a three-entry example, open Settings, then How to use, then tap the sentence about 500 rupees. Tap Discard when you have checked it. The app only adds entries when you press Save.
+Open [http://localhost:3000](http://localhost:3000). Select **Continue in browser**, then choose English or हिंदी. A new ledger is empty. To see a three-entry example, open Settings, then How to use, then tap the sentence about 500 rupees. Tap Discard when you have checked it. The app only adds entries when you press Save.
 
 ## Quick check
 
@@ -63,7 +72,7 @@ The check command runs TypeScript, the test suite, a production build and the ex
 
 The build creates a static site in `out/`. Serve that directory at the root of a dedicated HTTPS origin. Opening index.html directly from a file manager will not load the app. The service worker is active only in a production build. It caches the application shell and same-origin assets. The ledger and backups stay outside the asset cache. Check Settings for the offline-ready status before disconnecting. Keep the same origin for future versions.
 
-The same policy is written to `out/_headers` for other hosts that support this format. Verify the response headers on the live site. If a phone browser cannot offer installation, use a bookmark.
+The same policy is written to `out/_headers` for other hosts that support this format. Verify the response headers on the live site. If your browser cannot offer installation, choose **Continue in browser**.
 
 ## Project map
 
@@ -73,7 +82,10 @@ The same policy is written to `out/_headers` for other hosts that support this f
 | components/DailyLedger.tsx | Navigation, microphone lifecycle, confirmed commands and cross-tab refresh |
 | components/Entries.tsx | Keypad, review, correction and deletion |
 | components/Overview.tsx | Home, history, reports and saved summary |
-| components/Preferences.tsx | Privacy, backups, help and installation |
+| components/Preferences.tsx | Settings, privacy, backups and help |
+| components/Install.tsx | First-visit screen and device-specific instructions |
+| components/useInstallation.ts | Installation events, access choice and service worker registration |
+| instrumentation-client.ts | Captures early installation offers before React starts |
 | components/Voice.tsx | Consent, listening, retry and voice results |
 | lib | English and Hindi text, date helpers, speech adapters, phrase rules and IndexedDB |
 | public | App icons, manifest, local fonts and their licences |

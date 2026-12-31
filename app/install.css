@@ -1,0 +1,335 @@
+/* The first visit uses the same indigo cover as the language chooser. */
+.install-start {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--brand);
+}
+.install-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  min-height: calc(var(--top) + clamp(180px, 42svh, 430px));
+  flex: 1;
+  background: radial-gradient(ellipse at 50% 80%, #6458e1, var(--brand) 75%);
+}
+.install-cover header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--top) + clamp(14px, 3.2svh, 32px)) var(--pad) 0;
+}
+.install-cover header img {
+  width: clamp(112px, 33vw, 152px);
+  height: auto;
+}
+.install-cover button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 24px;
+  background: #ffffff12;
+  border: 1px solid #ffffff65;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 7px 16px;
+}
+.install-cover button:hover {
+  background: #ffffff25;
+}
+.install-art {
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--top) + clamp(78px, 12svh, 128px)) 0 auto;
+  display: grid;
+  justify-items: center;
+  font-size: clamp(9px, min(3.55vw, 1.72svh), 17px);
+  color: #191842;
+}
+.install-art::before {
+  content: "";
+  position: absolute;
+  width: 25em;
+  aspect-ratio: 1;
+  top: 2.75em;
+  border-radius: 50%;
+  border: 1px solid #ffffff3d;
+  box-shadow:
+    0 0 0 3.6em #ffffff0c,
+    0 0 0 calc(3.6em + 1px) #ffffff1c,
+    0 0 0 7.2em #ffffff06;
+}
+.install-phone {
+  position: relative;
+  width: 16em;
+  height: 30.5em;
+  border: 0.43em solid #161434;
+  box-shadow:
+    0 0 0 0.12em #bbbefe,
+    0 0 0 0.22em #232258,
+    0 1.8em 3.2em #1609695c;
+  border-radius: 2.5em;
+  transform: rotate(-6deg);
+  background:
+    radial-gradient(
+      ellipse 145% 56% at -35% 105%,
+      #6559d8 97%,
+      transparent 98%
+    ),
+    radial-gradient(
+      ellipse 126% 78% at 140% 111%,
+      #ffc44d 98%,
+      transparent 99%
+    ),
+    radial-gradient(ellipse 130% 60% at -14% 90%, #c2bafc 98%, transparent 99%),
+    linear-gradient(140deg, #f5f1ff, #ddd9ff);
+}
+.install-phone::before {
+  content: "";
+  position: absolute;
+  top: 0.5em;
+  inset-inline: 0;
+  margin: auto;
+  width: 4.5em;
+  height: 1.15em;
+  border-radius: 1em;
+  background: #161434;
+}
+.install-phone::after {
+  content: "";
+  position: absolute;
+  top: 1.2em;
+  right: -4.1em;
+  width: 2.9em;
+  height: 3.2em;
+  background:
+    linear-gradient(
+        120deg,
+        transparent 36%,
+        var(--gold) 37% 52%,
+        transparent 53%
+      )
+      0 0 / 60% 48%,
+    linear-gradient(
+        151deg,
+        transparent 36%,
+        var(--gold) 37% 52%,
+        transparent 53%
+      )
+      100% 49% / 68% 44%,
+    linear-gradient(
+        12deg,
+        transparent 38%,
+        var(--gold) 39% 59%,
+        transparent 60%
+      )
+      76% 100% / 55% 35%;
+  background-repeat: no-repeat;
+}
+.phone-status,
+.phone-dock {
+  display: flex;
+  align-items: center;
+}
+.phone-status {
+  gap: 0.2em;
+  padding: 0.6em 1.15em;
+}
+.phone-status b {
+  margin-right: auto;
+  font-size: 0.71em;
+}
+.phone-status svg {
+  width: 0.86em;
+  height: 0.86em;
+  stroke-width: 2.5;
+}
+.phone-status svg:last-child {
+  width: 1.15em;
+  height: 1.15em;
+}
+.phone-app {
+  display: grid;
+  justify-items: center;
+  gap: 0.6em;
+  margin: 2.3em auto 0;
+}
+.phone-app img {
+  border-radius: 1.4em;
+  width: 6.5em;
+  box-shadow:
+    0 0.48em 0.82em #44329029,
+    inset 0 0 0 1px white;
+}
+.phone-app b {
+  font-weight: 650;
+  font-size: 1em;
+}
+.phone-dock {
+  position: absolute;
+  inset: auto 0.75em 1em;
+  border-radius: 1.5em;
+  justify-content: space-evenly;
+  background: #ffffff80;
+  padding: 0.68em 0;
+}
+.phone-dock svg {
+  padding: 0.64em;
+  width: 2.65em;
+  height: 2.65em;
+  border-radius: 0.85em;
+  background: white;
+  color: var(--brand);
+}
+.install-sheet {
+  padding: clamp(26px, 5svh, 56px) var(--pad)
+    calc(var(--safe) + clamp(20px, 4.5svh, 60px));
+  border-radius: 26px 26px 0 0;
+  z-index: 1;
+  margin-top: -24px;
+  background: #fff;
+}
+.install-options {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+}
+.install-sheet h1 {
+  font-family: Lora, Devanagari, serif;
+  font-size: clamp(1.88rem, 8.7vw, 2.7rem);
+  letter-spacing: -0.046em;
+  line-height: 1.18;
+}
+.install-sheet h1:lang(hi) {
+  font-family: Eczar, Devanagari, serif;
+  letter-spacing: normal;
+  line-height: 1.3;
+}
+.install-sheet h1 span {
+  display: block;
+  color: var(--brand);
+}
+.install-intro {
+  margin-top: 1rem;
+  text-wrap: pretty;
+}
+.install-buttons {
+  display: grid;
+  gap: 12px;
+  margin-top: clamp(22px, 4svh, 36px);
+  text-align: center;
+}
+.install-buttons small {
+  margin-top: 7px;
+}
+.install-steps {
+  display: grid;
+  gap: 16px;
+  text-align: left;
+  margin-top: 1.4rem;
+}
+.install-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.install-steps li span {
+  flex: none;
+  text-align: center;
+  color: var(--brand);
+  background: var(--tint);
+  border-radius: 50%;
+  width: 26px;
+  line-height: 26px;
+  font-weight: 700;
+}
+.install-status {
+  font-weight: 600;
+  color: var(--brand);
+  margin-top: 1rem;
+}
+@media (max-height: 695px) and (max-width: 819px) {
+  .install-cover {
+    min-height: calc(var(--top) + 32svh);
+  }
+  .install-art {
+    font-size: 9px;
+  }
+  .install-start:has(.install-steps, .install-status) .install-art {
+    display: none;
+  }
+  .install-start:has(.install-steps, .install-status) .install-cover {
+    flex: none;
+    min-height: calc(var(--top) + 116px);
+  }
+  .install-start:has(.install-steps, .install-status) .install-sheet {
+    flex: 1;
+  }
+  .install-sheet {
+    padding-top: 23px;
+    padding-bottom: calc(var(--safe) + 16px);
+  }
+  .install-sheet h1 {
+    font-size: 1.85rem;
+  }
+  .install-intro {
+    margin-top: 10px;
+    font-size: 0.95rem;
+  }
+  .install-buttons {
+    margin-top: 18px;
+    gap: 9px;
+  }
+  .install-buttons .action {
+    min-height: 50px;
+  }
+}
+@media (max-height: 548px) and (max-width: 819px) {
+  .install-art {
+    display: none;
+  }
+  .install-cover {
+    min-height: calc(var(--top) + 100px);
+  }
+}
+@media (min-width: 820px) {
+  .install-start {
+    display: grid;
+    grid-template-columns: 47% 53%;
+    min-height: 100dvh;
+  }
+  .install-cover {
+    min-height: 550px;
+  }
+  .install-cover header {
+    padding: calc(var(--top) + 6%) 7% 0;
+  }
+  .install-art {
+    inset: 70px 0 0;
+    align-content: center;
+    font-size: clamp(12px, min(1.41vw, 2.26vh), 23px);
+  }
+  .install-art::before {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .phone-app {
+    margin-top: 5em;
+  }
+  .install-sheet {
+    display: grid;
+    align-items: center;
+    margin: 0;
+    padding: 56px 10%;
+    border-radius: 0;
+  }
+  .install-sheet h1 {
+    font-size: clamp(2.3rem, 3.8vw, 3.45rem);
+  }
+  .install-intro {
+    font-size: 1.125rem;
+    margin-top: 22px;
+  }
+}

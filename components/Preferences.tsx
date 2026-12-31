@@ -38,14 +38,11 @@ import {
   Read,
   useUI,
 } from "./ui";
-export interface InstallEvent extends Event {
-  prompt: () => Promise<{ outcome: string }>;
-}
 export function Settings({
-  install,
+  installed,
   offlineReady,
 }: {
-  install: InstallEvent | null;
+  installed: boolean;
   offlineReady: boolean;
 }) {
   const {
@@ -92,6 +89,13 @@ export function Settings({
           />
         }
       />
+      {!installed && (
+        <SelectRow
+          icon={Download}
+          label={l("install")}
+          action={() => go("install")}
+        />
+      )}
       <SelectRow
         icon={Languages}
         label={l("language")}
@@ -110,11 +114,6 @@ export function Settings({
       />
       <h3 className="section-label">{t("More options", "अन्य विकल्प")}</h3>
       <SelectRow
-        icon={Smartphone}
-        label={l("install")}
-        action={() => go("install")}
-      />
-      <SelectRow
         icon={CircleHelp}
         label={t("How to use", "कैसे इस्तेमाल करें")}
         action={() => go("help")}
@@ -132,7 +131,7 @@ export function Settings({
         </Notice>
       </div>
       <p className="mt-6 text-sm text-center">
-        {l("app")} · {l("version")} 1.1
+        {l("app")} · {l("version")} 1.2
         {offlineReady && <span className="block mt-1">{l("ready")}</span>}
       </p>
       {erase && (
@@ -319,75 +318,6 @@ export function Help() {
     </main>
   );
 }
-export function Install({
-  install,
-  clear,
-}: {
-  install: InstallEvent | null;
-  clear: () => void;
-}) {
-  const { l, t, go, notify } = useUI();
-  const standalone =
-    window.matchMedia?.("(display-mode: standalone)")?.matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone;
-  const ios = /iP(ad|hone|od)/.test(navigator.userAgent);
-  return (
-    <main className="page centered-page">
-      <Head title={l("install")} />
-      <img
-        className="mt-12 mb-6"
-        width={92}
-        height={92}
-        alt=""
-        src="/icons/192.png"
-      />
-      <h1>
-        {standalone
-          ? t("Already installed", "ऐप पहले से मौजूद है")
-          : t("Open in one tap", "एक बार दबाकर खोलें")}
-      </h1>
-      <p className="mt-5">{l("local")}</p>
-      {!standalone && !install && (
-        <div className="mt-8 text-left">
-          <Notice>
-            {ios
-              ? t(
-                  "In Safari, tap Share, then Add to Home Screen.",
-                  "Safari में शेयर दबाएँ और होम स्क्रीन पर जोड़ें चुनें।",
-                )
-              : t(
-                  "Open your browser menu. Choose Install app or Add to home screen if available. If you don’t see either option, bookmark this page.",
-                  "ब्राउज़र का मेन्यू खोलें। ऐप इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें। विकल्प न दिखे तो इस पेज को बुकमार्क करें।",
-                )}
-          </Notice>
-        </div>
-      )}
-      <div className="actions">
-        {install && !standalone && (
-          <Action
-            icon={Smartphone}
-            onClick={async () => {
-              try {
-                const answer = await install.prompt();
-                if (answer?.outcome === "accepted") go("home");
-              } catch {
-                notify(t("Use the browser menu.", "ब्राउज़र का मेन्यू खोलें।"));
-              } finally {
-                clear();
-              }
-            }}
-          >
-            {l("install")}
-          </Action>
-        )}
-        <Action tone="line" onClick={() => go("settings")}>
-          {l("back")}
-        </Action>
-      </div>
-    </main>
-  );
-}
-
 export function Backup() {
   const { t, l, today, profile, money, go, reload, notify, locale, rows } =
     useUI();
