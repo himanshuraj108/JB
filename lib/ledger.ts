@@ -460,6 +460,7 @@ function parseEnglish(input: string): ParseResult {
       .replace(/[?.]$/, "")
       .replace(/\s+/g, " ")
       .replace(/,\s+(?:and )?/g, " and ")
+      .replace(/\ba hundred\b/g, "one hundred")
       .replace(
         /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(?=[a-z])/g,
         "$1 ",

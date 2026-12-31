@@ -55,6 +55,20 @@ test("23 | English and Hindi produce the same three lines", () => {
   assert.deepEqual(english, hindi);
   assert.deepEqual(
     parseFinal(
+      "I earned five hundred, spent a hundred on vegetables and fifty on petrol.",
+      en,
+    ),
+    english,
+  );
+  assert.deepEqual(
+    parseFinal(
+      "आज पाँच सौ रुपये कमाए, सौ रुपये सब्ज़ी पर और पचास रुपये पेट्रोल पर खर्च किए।",
+      hi,
+    ),
+    hindi,
+  );
+  assert.deepEqual(
+    parseFinal(
       "Today I earned five hundred rupees, spent one hundred on groceries and fifty on petrol.",
       en,
     ),
