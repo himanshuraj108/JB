@@ -40,6 +40,7 @@ export type Snapshot = {
 };
 export type ParseResult =
   | { type: "draft"; lines: Line[] }
+  | { type: "chooseKind"; amountPaise: number }
   | { type: "query"; field: "expense" | "net" }
   | { type: "clarify"; reason: "empty" | "unsupported" | "amount" | "limit" };
 
@@ -181,6 +182,11 @@ export function toPaise(input: string): number {
 const aliases = new Map<string, string>([
   ["आज", "aaj"],
   ["मैंने", "maine"],
+  ["मैने", "maine"],
+  ["मेने", "maine"],
+  ["mene", "maine"],
+  ["mainey", "maine"],
+  ["aj", "aaj"],
   ["कमाए", "kamaye"],
   ["कमाये", "kamaye"],
   ["सब्जी", "sabzi"],
@@ -195,6 +201,18 @@ const aliases = new Map<string, string>([
   ["रुपयों", "rupaye"],
   ["किये", "kiye"],
   ["कमाया", "kamaye"],
+  ["kamaya", "kamaye"],
+  ["kamae", "kamaye"],
+  ["kamai", "kamaye"],
+  ["kamayi", "kamaye"],
+  ["kharcha", "kharch"],
+  ["kharche", "kharch"],
+  ["kharc", "kharch"],
+  ["kie", "kiye"],
+  ["par", "mein"],
+  ["है", "hai"],
+  ["हैं", "hai"],
+  ["hain", "hai"],
   ["खर्चा", "kharch"],
   ["बचे", "bache"],
   ["कितने", "kitne"],
@@ -223,6 +241,23 @@ const aliases = new Map<string, string>([
   ["बचा", "bacha"],
   ["रुपये", "rupaye"],
   ["रुपए", "rupaye"],
+  ["रूपये", "rupaye"],
+  ["रूपए", "rupaye"],
+  ["रु", "rupaye"],
+  ["रु.", "rupaye"],
+  ["rupye", "rupaye"],
+  ["rupya", "rupaye"],
+  ["rupay", "rupaye"],
+  ["rupae", "rupaye"],
+  ["rupaiye", "rupaye"],
+  ["rupiye", "rupaye"],
+  ["rupeye", "rupaye"],
+  ["rupe", "rupaye"],
+  ["rupee", "rupaye"],
+  ["rupees", "rupaye"],
+  ["rs", "rupaye"],
+  ["rs.", "rupaye"],
+  ["panch", "paanch"],
   ["पचास", "50"],
   ["सौ", "sau"],
   ["पाँच", "paanch"],
@@ -288,7 +323,9 @@ function numberWords(words: string[], hindi: boolean) {
   const digits: string[] = [];
   for (let i = 0; i < words.length; i++) {
     const word = words[i],
-      unit = spokenDigits.get(word);
+      unit =
+        spokenDigits.get(word) ??
+        (hindi && /^[1-9१-९]$/.test(word) ? word : undefined);
     if (
       !hindi &&
       unit &&
@@ -300,7 +337,7 @@ function numberWords(words: string[], hindi: boolean) {
     }
     if (
       unit &&
-      /^[1-9]$/.test(unit) &&
+      /^[1-9१-९]$/.test(unit) &&
       words[i + 1] === (hindi ? "sau" : "hundred")
     ) {
       digits.push(unit + "00");
@@ -311,10 +348,29 @@ function numberWords(words: string[], hindi: boolean) {
   }
   return digits.join(" ");
 }
+// Keep a lone amount separate from a draft. It has no direction yet.
+// Match the whole utterance so an incomplete batch can never become one entry.
+function amountOnly(phrase: string): ParseResult | undefined {
+  const match = /^(₹?[\d०-९.,]+)(?: (?:rupaye|rupees?))?$/.exec(phrase);
+  if (!match) return;
+  try {
+    return { type: "chooseKind", amountPaise: toPaise(match[1]) };
+  } catch {
+    return { type: "clarify", reason: "amount" };
+  }
+}
+
+function normalizeCurrency(input: string) {
+  return input
+    .replace(/(^|\s)(?:rs\.?|रु\.?)\s*(?=[\d०-९])/giu, "$1₹")
+    .replace(/([\d०-९])(?=रु|रू|rup|rs\b)/giu, "$1 ")
+    .replace(/([\d०-९])\s*₹(?=\s|$)/gu, "$1 rupees");
+}
+
 function parseHindi(input: string): ParseResult {
   if (!input.trim()) return { type: "clarify", reason: "empty" };
   if (input.length > 300) return { type: "clarify", reason: "limit" };
-  const words = input
+  const words = normalizeCurrency(input)
     .trim()
     .normalize("NFC")
     .toLowerCase()
@@ -326,16 +382,17 @@ function parseHindi(input: string): ParseResult {
     .replace(/₹ +/g, "₹")
     .replace(/kamaye (?=₹?[०-९0-9])/gu, "kamaye aur ")
     .replace(/ mein aur /g, " aur ")
-    .replace(/^aaj maine /, "aaj ")
+    .replace(/^(?:aaj maine|maine aaj) /, "aaj ")
+    .replace(/ (kamaye|kharch|kiya|kiye) hai$/, " $1")
     .replace(/^aaj kul /, "aaj ");
   if (phrase === "aaj kitna kharch hua")
     return { type: "query", field: "expense" };
   if (phrase === "aaj kitna bacha" || phrase === "aaj kitne rupaye bache")
     return { type: "query", field: "net" };
-  const parts = phrase
-    .replace(/^aaj /, "")
-    .replace(/^maine /, "")
-    .split(" aur ");
+  const body = phrase.replace(/^(?:aaj|maine) /, "");
+  const amount = amountOnly(body);
+  if (amount) return amount;
+  const parts = body.split(" aur ");
   if (parts.length > 4) return { type: "clarify", reason: "limit" };
   const lines: Line[] = [];
   for (const clause of parts) {
@@ -397,7 +454,7 @@ function parseEnglish(input: string): ParseResult {
   if (!input.trim()) return { type: "clarify", reason: "empty" };
   if (input.length > 300) return { type: "clarify", reason: "limit" };
   const phrase = numberWords(
-    input
+    normalizeCurrency(input)
       .trim()
       .toLowerCase()
       .replace(/[?.]$/, "")
@@ -423,10 +480,10 @@ function parseEnglish(input: string): ParseResult {
     )
   )
     return { type: "query", field: "net" };
-  const parts = phrase
-    .replace(/^today /, "")
-    .replace(/ today$/, "")
-    .split(" and ");
+  const body = phrase.replace(/^today /, "").replace(/ today$/, "");
+  const amount = amountOnly(body);
+  if (amount) return amount;
+  const parts = body.split(" and ");
   if (parts.length > 4) return { type: "clarify", reason: "limit" };
   const lines: Line[] = [];
   for (const part of parts) {
@@ -435,8 +492,11 @@ function parseEnglish(input: string): ParseResult {
       /^(?:(?:i )?spent )?(₹?[\d०-९.,]+)(?: rupees?)? (?:on )?([a-z]+)$/.exec(
         part,
       );
+    const plainExpense = /^(?:i )?spent (₹?[\d०-९.,]+)(?: rupees?)?$/.exec(
+      part,
+    );
     const expenseCategory = spent && englishExpenses.get(spent[2]);
-    if (!earned && !expenseCategory)
+    if (!earned && !plainExpense && !expenseCategory)
       return { type: "clarify", reason: "unsupported" };
     try {
       if (earned)
@@ -444,6 +504,12 @@ function parseEnglish(input: string): ParseResult {
           kind: "income",
           category: "work",
           amountPaise: toPaise(earned[1]),
+        });
+      else if (plainExpense)
+        lines.push({
+          kind: "expense",
+          category: "other",
+          amountPaise: toPaise(plainExpense[1]),
         });
       else if (spent && expenseCategory)
         lines.push({
@@ -459,9 +525,31 @@ function parseEnglish(input: string): ParseResult {
 }
 
 export function parseFinal(input: string, locale: Locale): ParseResult {
-  if (locale === "en-IN") return parseEnglish(input);
-  if (locale === "hi-IN") return parseHindi(input);
-  throw new Error("UNSUPPORTED_LOCALE");
+  if (locale !== "en-IN" && locale !== "hi-IN")
+    throw new Error("UNSUPPORTED_LOCALE");
+  const result = locale === "hi-IN" ? parseHindi(input) : parseEnglish(input);
+  if (result.type !== "clarify" || result.reason !== "unsupported")
+    return result;
+  // Chrome can return Hindi words in either script with the English UI.
+  // Keep the selected language for questions and multi-entry commands.
+  if (
+    locale === "en-IN" &&
+    /\p{Script=Devanagari}|\b(?:aa?j|mainey?|mene|rup\w+|rs|paa?nch|sau|kama\w*|kharch\w*)\b/iu.test(
+      input,
+    )
+  ) {
+    const hindi = parseHindi(input);
+    if (
+      hindi.type === "chooseKind" ||
+      (hindi.type === "draft" && hindi.lines.length === 1)
+    )
+      return hindi;
+  }
+  if (locale === "hi-IN") {
+    const english = parseEnglish(input);
+    if (english.type === "chooseKind") return english;
+  }
+  return result;
 }
 
 export function emptyLedger(epoch: string): Snapshot {

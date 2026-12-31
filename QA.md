@@ -1,4 +1,14 @@
-# JebBoli 1.3.1 verification
+# JebBoli 1.3.2 verification
+
+31 December 2026 · Node.js 24.24.0
+
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed with 96 application tests and 10 export tests.
+
+- The parser recognises “aaj maine 500 rupye” and “आज मैंने पाँच सौ रुपये” in both interfaces. An amount alone needs a choice of income or expense, then explicit review and save. Tests exercise cancellation, both choices and saving a single entry.
+- Simulated unfinished and unclear speech opens an editable correction. Tests cover stopping, no-speech, invalid and incomplete amounts, and masking the amount while listening. These checks use simulated browser events.
+- On an Android phone, try the two phrases with Hindi selected. Check the amount, cancel the first attempt, then choose a direction and review the second. Also check the physical microphone and Chrome permission prompt.
+
+## Previous verification for 1.3.1
 
 31 December 2026 · Node.js 24.24.0
 

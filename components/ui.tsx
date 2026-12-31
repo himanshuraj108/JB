@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import type { MessageKey, Locale } from "@/lib/languages";
 import { languageNames, label, locales } from "@/lib/languages";
-import type { Category, Entry, Line } from "@/lib/ledger";
+import type { Category, Entry, Line, Source } from "@/lib/ledger";
 import type { State, Preferences } from "@/lib/db";
 export type Screen =
   | "home"
@@ -41,7 +41,12 @@ export type Screen =
   | "help"
   | "privacy"
   | "backup";
-export type Panel = "language" | "consent" | "voiceError" | null;
+export type Panel =
+  | "language"
+  | "consent"
+  | { type: "voiceError"; reason: MessageKey; heard?: string }
+  | { type: "chooseKind"; amountPaise: number; day: string; source: Source }
+  | null;
 export type LedgerUI = State & {
   locale: Locale;
   hi: boolean;

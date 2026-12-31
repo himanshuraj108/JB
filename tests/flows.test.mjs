@@ -829,6 +829,104 @@ test("Recognition consent, stale speech cancellation and read-only answers", asy
   assert.match(page(), /No new entries were added/);
   assert.equal((await readLedger()).rows.length, 0);
 });
+async function speechSession(hindi = false) {
+  let mic;
+  window.SpeechRecognition = class {
+    constructor() {
+      mic = this;
+    }
+    start() {}
+    stop() {}
+    abort() {}
+  };
+  await setStandalone();
+  await press(hindi ? "हिंदी" : "English");
+  await press(hindi ? "बोलने के लिए दबाएँ" : "Tap to speak", ".dock");
+  await press(hindi ? "माइक इस्तेमाल करें" : "Use microphone", "dialog");
+  assert.equal(mic.lang, hindi ? "hi-IN" : "en-IN");
+  return {
+    result: (transcript, isFinal = true) =>
+      act(async () =>
+        mic.onresult({ results: [{ isFinal, 0: { transcript } }] }),
+      ),
+    end: () => act(async () => mic.onend()),
+    noSpeech: () => act(async () => mic.onerror({ error: "no-speech" })),
+  };
+}
+test("Hinglish voice keeps ₹500 and waits for the Hindi choice, review and save", async () => {
+  const mic = await speechSession(true);
+  await mic.result("aaj maine 500 rupye");
+  assert.match(el("dialog").textContent, /कमाई या खर्च\?/);
+  assert.match(el("dialog").textContent, /₹500/);
+  assert.equal((await readLedger()).rows.length, 0);
+  await press("खर्च", "dialog");
+  assert.match(el(".review-page").textContent, /₹500/);
+  assert.equal((await readLedger()).rows.length, 0);
+  await press("सेव करें");
+  const { rows } = await readLedger();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].kind, "expense");
+  assert.equal(rows[0].amountPaise, 50000);
+  assert.equal(rows[0].source, "voice");
+  assert.equal(rows[0].category, "other");
+  assert.doesNotMatch(JSON.stringify(rows), /rupye/);
+});
+test("Hindi heard in English mode can be cancelled or assigned to income", async () => {
+  const mic = await speechSession();
+  await mic.result("आज मैंने पाँच सौ रुपये");
+  assert.match(el("dialog").textContent, /Income or expense\?/);
+  await press("Cancel", "dialog");
+  assert.equal(el("dialog"), null);
+  assert.equal((await readLedger()).rows.length, 0);
+  await press("Tap to speak", ".dock");
+  await mic.result("aaj maine 500 rupye");
+  await press("Income", "dialog");
+  await press("Save entry");
+  const { rows } = await readLedger();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].kind, "income");
+  assert.equal(rows[0].amountPaise, 50000);
+});
+test("Interim speech stays editable after Stop and no-speech, never a final command", async () => {
+  const mic = await speechSession();
+  await mic.result("I earned 500", false);
+  await press("Stop and review");
+  await mic.end();
+  assert.equal(el("dialog textarea").value, "I earned 500");
+  assert.equal(el(".review-page"), null);
+  await press("Try again", "dialog");
+  await mic.result("I spent", false);
+  await mic.result("I spent 500", false);
+  await mic.noSpeech();
+  assert.equal(el("dialog textarea").value, "I spent 500");
+  assert.equal((await readLedger()).rows.length, 0);
+  await fill("textarea", "500");
+  await press("Check entries", "form");
+  await press("Expense", "dialog");
+  await press("Save entry");
+  const { rows } = await readLedger();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].source, "tap");
+  assert.equal(rows[0].amountPaise, 50000);
+});
+test("Unsupported final speech can be corrected, and hiding amounts clears the correction", async () => {
+  const mic = await speechSession();
+  await mic.result("aaj maine 500 rupye aur 20");
+  assert.equal(el("dialog textarea").value, "aaj maine 500 rupye aur 20");
+  await press("Check entries", "form");
+  assert.equal(el("dialog textarea").value, "aaj maine 500 rupye aur 20");
+  const { profile } = await readLedger();
+  await preferences(profile.epoch, { hidden: true });
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  await settle();
+  assert.equal(el("dialog"), null);
+  await press("Tap to speak", ".dock");
+  await mic.result("aaj maine 500 rupye", false);
+  assert.doesNotMatch(el(".transcript").textContent, /500/);
+  await mic.result("aaj maine 500 rupye");
+  assert.doesNotMatch(el("dialog").textContent, /500/);
+  assert.equal((await readLedger()).rows.length, 0);
+});
 test("A second tab adding an entry while erase confirmation is open prevents deletion", async () => {
   await setStandalone();
   await press("English");

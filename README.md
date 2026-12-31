@@ -2,7 +2,7 @@
 
 JebBoli · जेब बोली
 
-**Version 1.3.1** · English and Hindi · India
+**Version 1.3.2** · English and Hindi · India
 
 JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
 
@@ -59,6 +59,7 @@ Open [http://localhost:3000](http://localhost:3000). Install through Chrome, lau
 ## Voice and privacy
 
 - Try “I spent 50 rupees on tea”, “I earned 500, spent 100 on vegetables and 50 on petrol”, “How much did I spend today?” or “How much is left today?” Recognition accepts a limited set of phrases. A query never creates an entry.
+- Say “aaj maine 500 rupye”, “आज मैंने पाँच सौ रुपये” or just “500”. Choose Income or Expense, check the amount and tap Save. The category starts as Other and can be changed during review. If the browser sends unclear or unfinished words, you can correct them before review. The app clears the correction field when you leave it or put the app in the background.
 - Recognition uses the browser’s speech service after consent. The browser may send audio to its provider. The app never saves the recording or raw transcript. Dynamic readout and sample playback need an installed local voice for the selected language.
 - The input language, screen labels and example phrases switch together. Phone permission prompts, dates in native pickers, installation and voices depend on the browser and device. Use HTTPS or localhost for voice and offline support.
 - One browser profile shares one ledger. Hiding balances is a display feature. People who can use your browser can access its records. Clearing site data, switching origins or losing the phone can remove access. Back up often.

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   CircleHelp,
+  Plus,
+  Minus,
   Mic,
   Keyboard,
   Volume2,
@@ -9,7 +11,12 @@ import {
   X,
   Globe2,
 } from "lucide-react";
-import { dailyReply, languageNames, type MessageKey } from "@/lib/languages";
+import {
+  dailyReply,
+  languageNames,
+  spokenMoney,
+  type MessageKey,
+} from "@/lib/languages";
 import { sum, spending } from "@/lib/dates";
 import {
   Action,
@@ -117,9 +124,98 @@ export function Consent({ allow }: { allow: () => void }) {
     </Sheet>
   );
 }
-export function VoiceError({ reason }: { reason: MessageKey }) {
+export function ChooseKind({
+  amountPaise,
+  choose,
+}: {
+  amountPaise: number;
+  choose: (kind: "income" | "expense") => void;
+}) {
+  const { l, t, panel, profile, money, locale, startVoice } = useUI();
+  const title = t("Income or expense?", "कमाई या खर्च?");
+  return (
+    <Sheet title={title} close={() => panel(null)}>
+      <div className="flex items-center justify-center gap-2 mb-3">
+        <strong className="text-3xl tabular-nums break-all">
+          {money(amountPaise)}
+        </strong>
+        {!profile.hidden && (
+          <Read text={spokenMoney(locale, amountPaise) + ". " + title} />
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Action tone="line" onClick={() => choose("income")}>
+          <Plus className="income" aria-hidden />
+          {l("income")}
+        </Action>
+        <Action tone="line" onClick={() => choose("expense")}>
+          <Minus className="expense" aria-hidden />
+          {l("expense")}
+        </Action>
+      </div>
+      <p className="my-4 text-center text-secondary">
+        {t(
+          "You can edit the entry before saving.",
+          "सेव करने से पहले हिसाब बदल सकते हैं।",
+        )}
+      </p>
+      <Action icon={Mic} tone="bare" onClick={startVoice}>
+        {l("retry")}
+      </Action>
+    </Sheet>
+  );
+}
+export function VoiceError({
+  reason,
+  heard = "",
+}: {
+  reason: MessageKey;
+  heard?: string;
+}) {
   const { l, t, panel, acceptText, startVoice, manual } = useUI();
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(heard);
+  const form = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        acceptText(typed, "tap");
+      }}
+    >
+      <textarea
+        maxLength={300}
+        autoComplete="off"
+        spellCheck={false}
+        aria-label={t("Type a phrase", "वाक्य लिखें")}
+        placeholder={l("sampleText")}
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+      />
+      <Action type="submit" disabled={!typed.trim()}>
+        {l("review")}
+      </Action>
+    </form>
+  );
+  if (heard)
+    return (
+      <Sheet
+        title={t("Check what I heard", "मैंने ये शब्द सुने")}
+        close={() => panel(null)}
+      >
+        <p>
+          {t(
+            "Correct the words or type just the amount. Nothing was saved.",
+            "शब्द सुधारें या सिर्फ़ रकम लिखें। अभी कुछ भी सेव नहीं हुआ।",
+          )}
+        </p>
+        {form}
+        <Action className="mt-3" icon={Mic} tone="line" onClick={startVoice}>
+          {l("retry")}
+        </Action>
+        <Action tone="bare" icon={Globe2} onClick={() => panel("language")}>
+          {l("changeLanguage")}
+        </Action>
+      </Sheet>
+    );
   const canRetry =
     reason !== "noMic" && reason !== "denied" && reason !== "offline";
   return (
@@ -161,24 +257,7 @@ export function VoiceError({ reason }: { reason: MessageKey }) {
         <summary className="font-semibold text-brand">
           {t("Type a phrase instead", "वाक्य लिखकर जोड़ें")}
         </summary>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            acceptText(typed, "tap");
-          }}
-        >
-          <textarea
-            maxLength={300}
-            autoComplete="off"
-            aria-label={t("Type a phrase", "वाक्य लिखें")}
-            placeholder={l("sampleText")}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-          />
-          <Action type="submit" disabled={!typed.trim()}>
-            {l("review")}
-          </Action>
-        </form>
+        {form}
       </details>
     </Sheet>
   );

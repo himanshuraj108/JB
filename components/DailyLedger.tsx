@@ -48,7 +48,7 @@ import {
 } from "./ui";
 import { Home, History, Reports, Saved, type BookFilter } from "./Overview";
 import { Editor, Review, Details, type Draft, type FormState } from "./Entries";
-import { VoiceError, Consent, Listening, Answer } from "./Voice";
+import { VoiceError, ChooseKind, Consent, Listening, Answer } from "./Voice";
 import { Settings, Privacy, Backup, Help } from "./Preferences";
 import { InstallWelcome } from "./Install";
 import { useInstallation } from "./useInstallation";
@@ -152,8 +152,7 @@ function Ledger({
     [entry, setEntry] = useState<Entry | null>(null);
   const [filter, setFilter] = useState<BookFilter | null>(null),
     [success, setSuccess] = useState({ count: 0, day: "" });
-  const [speechError, setSpeechError] = useState<MessageKey>("unclear"),
-    [transcript, setTranscript] = useState(""),
+  const [transcript, setTranscript] = useState(""),
     [query, setQuery] = useState<"net" | "expense">("expense");
   const [note, setNote] = useState(""),
     [speaking, setSpeaking] = useState(false);
@@ -215,6 +214,8 @@ function Ledger({
     listener.current?.cancel();
     listener.current = null;
     setTranscript("");
+    // Drop any unsaved voice response on privacy changes and backgrounding.
+    setPanel((current) => (typeof current === "object" ? null : current));
     stopAudio();
   }
   function go(s: Screen) {
@@ -236,7 +237,7 @@ function Ledger({
   function openPanel(p: Panel) {
     if (p === "language" && screen === "voice") go("home");
     if (!p && panel === "consent") voiceGeneration.current++;
-    if (p) stopAudio();
+    if (p || (panel && typeof panel === "object")) stopAudio();
     setPanel(p);
   }
   function back() {
@@ -467,9 +468,9 @@ function Ledger({
     setDraft(null);
     go("edit");
   }
-  function review(d: Draft) {
+  function review(d: Draft, startedOn = indiaDay(new Date())) {
     last.current = null;
-    reviewDay.current = indiaDay(new Date());
+    reviewDay.current = startedOn;
     setDraft(d);
     go("review");
   }
@@ -599,10 +600,16 @@ function Ledger({
       endSubmission();
     }
   }
-  function voiceFailure(key: MessageKey) {
+  function voiceFailure(reason: MessageKey, heard?: string) {
     if (viewRef.current === "voice") go("home");
-    setSpeechError(key);
-    setPanel("voiceError");
+    setPanel({
+      type: "voiceError",
+      reason,
+      heard:
+        heard && heard.length <= 300 && !stateRef.current?.profile.hidden
+          ? heard.trim()
+          : undefined,
+    });
   }
   function acceptText(text: string, source: Source) {
     const actualDay = indiaDay(new Date());
@@ -611,6 +618,9 @@ function Ledger({
     if (result.type === "draft") {
       setEntry(null);
       review({ day: actualDay, source, lines: result.lines });
+    } else if (result.type === "chooseKind") {
+      go("home");
+      setPanel({ ...result, day: actualDay, source });
     } else if (result.type === "query") {
       go("answer");
       setQuery(result.field);
@@ -629,9 +639,13 @@ function Ledger({
           : result.reason === "amount"
             ? "invalidAmount"
             : "unclear";
-      if (source === "tap" && panel === "voiceError") {
+      if (
+        source === "tap" &&
+        typeof panel === "object" &&
+        panel?.type === "voiceError"
+      ) {
         notify(l(reason));
-      } else voiceFailure(reason);
+      } else voiceFailure(reason, source === "voice" ? text : undefined);
     }
   }
   function startVoice(allowed = false) {
@@ -654,8 +668,8 @@ function Ledger({
         (text) => {
           if (voiceGeneration.current === token) acceptText(text, "voice");
         },
-        (code) => {
-          if (voiceGeneration.current === token) voiceFailure(code);
+        (code, heard) => {
+          if (voiceGeneration.current === token) voiceFailure(code, heard);
         },
       );
     } catch {
@@ -776,7 +790,10 @@ function Ledger({
         );
       case "voice":
         return (
-          <Listening text={transcript} stop={() => listener.current?.stop()} />
+          <Listening
+            text={ui.profile.hidden && transcript ? "••••" : transcript}
+            stop={() => listener.current?.stop()}
+          />
         );
       case "answer":
         return <Answer field={query} />;
@@ -849,8 +866,25 @@ function Ledger({
           }}
         />
       )}
-      {panel === "voiceError" && (
-        <VoiceError key={speechError} reason={speechError} />
+      {typeof panel === "object" && panel?.type === "voiceError" && (
+        <VoiceError reason={panel.reason} heard={panel.heard} />
+      )}
+      {typeof panel === "object" && panel?.type === "chooseKind" && (
+        <ChooseKind
+          amountPaise={panel.amountPaise}
+          choose={(kind) => {
+            review(
+              {
+                day: panel.day,
+                source: panel.source,
+                lines: [
+                  { kind, category: "other", amountPaise: panel.amountPaise },
+                ],
+              },
+              panel.day,
+            );
+          }}
+        />
       )}
       <div className="toast-layer" aria-live="polite">
         {note && (

@@ -58,13 +58,14 @@ export function recognize(
   locale: Locale,
   partial: (value: string) => void,
   final: (value: string) => void,
-  failed: (message: MessageKey) => void,
+  failed: (message: MessageKey, heard?: string) => void,
 ) {
   const Native = browserRecognizer();
   if (!Native) throw new Error("UNSUPPORTED");
   const r = new Native();
   let ended = false,
     answer = "",
+    unfinished: string | undefined,
     timer: ReturnType<typeof setTimeout>;
   const cancel = () => {
     if (ended) return;
@@ -80,8 +81,8 @@ export function recognize(
   const finish = () => {
     if (ended) return;
     cancel();
-    if (answer.trim()) final(answer.trim());
-    else failed("unclear");
+    if (answer) final(answer);
+    else failed("unclear", unfinished);
   };
   const stop = () => {
     if (!ended) {
@@ -100,24 +101,24 @@ export function recognize(
   r.maxAlternatives = 1;
   r.onresult = (e) => {
     if (ended) return;
-    const out = Array.from(e.results);
-    if (
-      !out.length ||
-      out.some((item) => typeof item?.[0]?.transcript !== "string")
-    ) {
+    const out = Array.from(e.results ?? []);
+    if (!out.length) return finish();
+    if (out.some((item) => typeof item?.[0]?.transcript !== "string")) {
       cancel();
       failed("unclear");
       return;
     }
-    partial(
-      out
-        .map((s) => s[0].transcript)
-        .join(" ")
-        .slice(0, 300),
-    );
-    if (out.length && out.every((s) => s.isFinal)) {
-      answer = out.map((s) => s[0].transcript).join(" ");
+    const text = out
+      .map((s) => s[0].transcript)
+      .join(" ")
+      .trim();
+    partial(text.slice(0, 300));
+    if (out.every((s) => s.isFinal)) {
+      answer = text;
       finish();
+    } else {
+      // Chrome may end after an interim result. Only offer it for editing.
+      unfinished = text.length <= 300 ? text : undefined;
     }
   };
   r.onend = finish;
@@ -130,6 +131,7 @@ export function recognize(
         : event.error === "no-speech"
           ? "unclear"
           : "noMic",
+      event.error === "no-speech" ? unfinished : undefined,
     );
   };
   timer = setTimeout(stop, 20000);

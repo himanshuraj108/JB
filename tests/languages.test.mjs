@@ -95,6 +95,72 @@ test("25 | Unsupported corrections, mixed clauses or languages require review", 
     "limit",
   );
 });
+test("One spoken amount asks for a direction in either interface", () => {
+  for (const lang of [en, hi]) {
+    for (const text of [
+      "aaj maine 500 rupye",
+      "आज मैंने ५०० रुपये।",
+      "आज मैंने पाँच सौ रुपए",
+      "मैंने आज 5 सौ रुपये",
+      "Aaj mene ₹ 500",
+      "aaj maine panch sau rupaye",
+      "आज मैने 500रुपये",
+      "Rs.500",
+      "500",
+      "Five hundred rupees.",
+    ]) {
+      assert.deepEqual(
+        parseFinal(text, lang),
+        { type: "chooseKind", amountPaise: 50000 },
+        text,
+      );
+    }
+    assert.deepEqual(parseFinal("₹1,500.25", lang), {
+      type: "chooseKind",
+      amountPaise: 150025,
+    });
+  }
+});
+test("A complete statement still goes straight to review", () => {
+  for (const lang of [hi, en]) {
+    for (const [text, kind] of [
+      ["aaj maine 500 rupye kamaye", "income"],
+      ["aaj maine 500 rupye kharch kiye", "expense"],
+      ["आज मैंने पाँच सौ रुपये कमाए हैं।", "income"],
+      ["आज मैंने ₹500 ख़र्च किए", "expense"],
+    ]) {
+      const result = parseFinal(text, lang);
+      assert.equal(result.type, "draft", text);
+      assert.equal(result.lines.length, 1);
+      assert.equal(result.lines[0].kind, kind);
+      assert.equal(result.lines[0].amountPaise, 50000);
+    }
+  }
+  assert.deepEqual(parseFinal("I spent 500 rupees.", en), {
+    type: "draft",
+    lines: [{ kind: "expense", category: "other", amountPaise: 50000 }],
+  });
+});
+test("Amount-only recognition never selects a number from an invalid or incomplete batch", () => {
+  for (const lang of [hi, en]) {
+    for (const text of [
+      "aaj maine 0 rupye",
+      "aaj maine -500 rupye",
+      "aaj maine 1000000 rupye",
+      "500.001",
+      "₹2,00",
+      "५०० नहीं ५०",
+      "500 rupye aur 50",
+      "50 chai aur 500 rupye",
+      "मैंने 500 रुपये उधार लिए",
+      "500 rupye nahi 300",
+      "500 and 50",
+      "500 " + "x".repeat(300),
+    ])
+      assert.equal(parseFinal(text, lang).type, "clarify", text);
+  }
+});
+
 test("26 | No voice from a different language or a remote service", () => {
   const localHi = { lang: "hi-IN", localService: true },
     remoteEn = { lang: "en-IN", localService: false };

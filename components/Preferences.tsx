@@ -118,7 +118,7 @@ export function Settings({ offlineReady }: { offlineReady: boolean }) {
         </Notice>
       </div>
       <p className="mt-6 text-sm text-center">
-        {l("app")} · {l("version")} 1.3.1
+        {l("app")} · {l("version")} 1.3.2
         {offlineReady && <span className="block mt-1">{l("ready")}</span>}
       </p>
       {erase && (
@@ -224,6 +224,7 @@ export function Help() {
   const { l, t, say, acceptText, startVoice } = useUI();
   const samples = [
     l("sampleText"),
+    t("500 rupees", "आज मैंने 500 रुपये"),
     t(
       "I earned 500, spent 100 on vegetables and 50 on petrol.",
       "आज 500 रुपये कमाए, 100 रुपये सब्ज़ी और 50 रुपये पेट्रोल में खर्च किए।",
@@ -244,8 +245,8 @@ export function Help() {
             <h3>{l("add")}</h3>
             <p>
               {t(
-                "Tap the mic on Home or choose Income or Expense to use the keypad.",
-                "होम पर माइक दबाएँ। खुद भरने के लिए कमाई या खर्च चुनें।",
+                "Tap the mic and say an amount. Choose Income or Expense if asked. You can also use the keypad.",
+                "माइक दबाकर रकम बोलें। पूछे जाने पर कमाई या खर्च चुनें। आप रकम खुद भी भर सकते हैं।",
               )}
             </p>
           </div>
