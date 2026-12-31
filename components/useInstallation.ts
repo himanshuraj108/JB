@@ -17,16 +17,21 @@ export function useInstallation() {
   );
   const [welcomeLocale, setWelcomeLocale] = useState<Locale>("en-IN");
   const [offlineReady, setOfflineReady] = useState(false);
-  const [installed, setInstalled] = useState(false);
+  const [installState, setInstallState] = useState<
+    "idle" | "requested" | "detected"
+  >("idle");
   const [canPrompt, setCanPrompt] = useState(false);
   const [pending, setPending] = useState(false);
   const prompt = useRef<InstallPrompt | null>(null);
   const busy = useRef(false);
 
-  function showLaunchInstructions() {
+  function showLaunchInstructions(detected = false) {
     prompt.current = null;
     setCanPrompt(false);
-    setInstalled(true);
+    // On Android even appinstalled can precede creation of the WebAPK.
+    setInstallState((state) =>
+      detected || state === "detected" ? "detected" : "requested",
+    );
   }
 
   useEffect(() => {
@@ -51,7 +56,7 @@ export function useInstallation() {
       if (standalone() || !target.chrome) return;
       checking = false;
       prompt.current = event as InstallPrompt;
-      setInstalled(false);
+      setInstallState("idle");
       setCanPrompt(true);
     };
 
@@ -68,7 +73,7 @@ export function useInstallation() {
       else if (!prompt.current && nav.getInstalledRelatedApps) {
         void detectInstall(nav).then((detected) => {
           if (checking && detected && !busy.current && !standalone())
-            onInstalled();
+            showLaunchInstructions(true);
         });
       }
     }
@@ -89,6 +94,38 @@ export function useInstallation() {
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
+
+  useEffect(() => {
+    // Check for our own PWA after Chrome has had time to finish. A negative
+    // or unavailable result is inconclusive and must never unlock the tab.
+    const nav = navigator as AppNavigator;
+    if (
+      installState !== "requested" ||
+      typeof view === "string" ||
+      view.device !== "android" ||
+      !nav.getInstalledRelatedApps
+    )
+      return;
+
+    let active = true;
+    const check = async () => {
+      if (await detectInstall(nav)) {
+        if (active)
+          setInstallState((state) =>
+            state === "requested" ? "detected" : state,
+          );
+      }
+    };
+    const timers = [1500, 5000, 15000].map((delay) =>
+      window.setTimeout(check, delay),
+    );
+    window.addEventListener("focus", check);
+    return () => {
+      active = false;
+      timers.forEach((timer) => window.clearTimeout(timer));
+      window.removeEventListener("focus", check);
+    };
+  }, [installState, view]);
 
   async function install() {
     if (busy.current || typeof view === "string" || !view.chrome) return;
@@ -119,7 +156,7 @@ export function useInstallation() {
 
   return {
     view,
-    installed,
+    installState,
     offlineReady,
     canPrompt,
     pending,

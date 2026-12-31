@@ -183,7 +183,7 @@ test("Only the mark appears on installation, language selection and Home", async
 
 test("Chrome only offers installation. Back, reload, old choices and URL flags keep the tab locked", async () => {
   locked();
-  await press("Install app");
+  await press("How to install");
   assert.match(page(), /Chrome’s address bar/);
   await press("Back");
   for (const choice of ["browser", "installed"]) {
@@ -198,7 +198,7 @@ test("Chrome only offers installation. Back, reload, old choices and URL flags k
       }),
     );
     locked();
-    assert.ok(button("Install app"));
+    assert.ok(button("How to install"));
   }
 });
 
@@ -217,7 +217,7 @@ test("An accepted offer, appinstalled and another tab's storage event never open
     );
   });
   locked();
-  await press("Can’t find the icon?");
+  await press("Installation help");
   assert.ok(el(".install-steps"));
   await press("Back");
   locked();
@@ -244,7 +244,7 @@ test("A dismissed prompt is consumed once. A fresh offer can finish through user
   assert.match(page(), /Installation cancelled/);
   locked();
   assert.equal(window.localStorage.length, 0);
-  await press("Install app");
+  await press("How to install");
   assert.equal(calls, 1);
   assert.ok(el(".install-steps"));
   await offerInstall(
@@ -275,7 +275,7 @@ test("A prompt before hydration is captured and runs only after the install tap"
 });
 
 test("Menu installation replaces manual instructions with a launch hint until app launch", async () => {
-  await press("Install app");
+  await press("How to install");
   await act(async () => window.dispatchEvent(new Event("appinstalled")));
   locked();
   assert.match(page(), /Open JebBoli/);
@@ -314,7 +314,7 @@ test("Detection of our manifest only suggests launching the icon. Uninstall rest
   await unmount();
   navigator.getInstalledRelatedApps = async () => [];
   await mount();
-  assert.ok(button("Install app"));
+  assert.ok(button("How to install"));
   locked();
 });
 
@@ -394,7 +394,7 @@ test("A YouTube custom tab with a normal Chrome user agent gets a direct Chrome 
       value: source,
     });
     await reopenAs(chromeAndroid);
-    assert.ok(button("Install app"));
+    assert.ok(button("How to install"));
     assert.equal(el("a").textContent.trim(), "Open in Chrome");
     assert.ok(!el("a").getAttribute("href").includes(source));
     locked();
@@ -402,8 +402,8 @@ test("A YouTube custom tab with a normal Chrome user agent gets a direct Chrome 
   await offerInstall(async () => ({ outcome: "dismissed" }));
   assert.equal(el("a"), null);
   await press("Install app");
-  await press("Show installation steps");
-  assert.match(page(), /Install and create shortcut/);
+  await press("How to install");
+  assert.match(page(), /only see Create shortcut, cancel/);
   assert.ok(el("a"));
   locked();
 });
@@ -412,14 +412,106 @@ test("A Chrome custom tab can reach a manual Chrome handoff while regular Androi
   navigator.userAgentData = { brands: [{ brand: "Google Chrome" }] };
   await reopenAs(chromeAndroid);
   assert.equal(el("a"), null);
-  await press("Install app");
-  assert.match(page(), /Add to Home screen/);
+  await press("How to install");
+  assert.match(page(), /Choose Install/);
+  assert.doesNotMatch(page(), /Add to Home screen/);
   assert.match(el("a").getAttribute("href"), /^intent:\/\/ledger\.test\//);
   locked();
   await offerInstall(async () => ({ outcome: "accepted" }));
   await press("Install app");
   assert.equal(el("a"), null);
-  assert.match(page(), /Tap the JebBoli icon/);
+  assert.match(page(), /Android Settings → Apps/);
+  assert.doesNotMatch(page(), /Tap the JebBoli icon/);
+  locked();
+});
+
+test("Android never presents a shortcut as an install, and replaces help with a late native offer", async () => {
+  await reopenAs(chromeAndroid);
+  assert.ok(button("How to install"));
+  assert.equal(
+    el(".install-buttons .primary").textContent.trim(),
+    "How to install",
+  );
+  await press("How to install");
+  assert.match(page(), /Create shortcut, cancel/);
+  assert.doesNotMatch(page(), /Add to Home screen/);
+  let requested = 0;
+  await offerInstall(async () => {
+    requested++;
+    return { outcome: "accepted" };
+  });
+  assert.equal(requested, 0);
+  assert.equal(el(".install-steps"), null);
+  assert.equal(
+    el(".install-buttons .primary").textContent.trim(),
+    "Install app",
+  );
+  await press("Install app");
+  assert.equal(requested, 1);
+  assert.match(page(), /Check your apps/);
+  assert.doesNotMatch(page(), /JebBoli is installed/);
+  locked();
+  assert.doesNotMatch(page(), /Can’t find the icon|I only see a shortcut/);
+  await press("Installation help");
+  assert.ok(button("Reload and check again"));
+  assert.match(page(), /Android Settings → Apps/);
+  assert.ok(el(".install-steps"));
+  await offerInstall(async () => ({ outcome: "dismissed" }));
+  await press("Install app");
+  assert.match(page(), /Installation cancelled/);
+  assert.ok(button("How to install"));
+  locked();
+});
+
+test("Android appinstalled can precede packaging. Only a matching app changes the launch instructions", async () => {
+  navigator.getInstalledRelatedApps = async () => [];
+  await reopenAs(chromeAndroid);
+  await act(async () => window.dispatchEvent(new Event("appinstalled")));
+  assert.match(page(), /Check your apps/);
+  locked();
+  navigator.getInstalledRelatedApps = async () => [
+    { platform: "webapp", url: "https://other.test/manifest.webmanifest" },
+  ];
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  assert.match(page(), /Check your apps/);
+  navigator.getInstalledRelatedApps = async () => [
+    { platform: "webapp", url: "https://ledger.test/manifest.webmanifest" },
+  ];
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  assert.match(page(), /Open JebBoli from your apps list/);
+  assert.match(page(), /JebBoli is installed/);
+  assert.doesNotMatch(page(), /Check your apps/);
+  locked();
+  await setStandalone();
+  assert.ok(el(".welcome"));
+});
+
+test("An Android detection result from a prior install cannot hide a new offer", async () => {
+  navigator.getInstalledRelatedApps = async () => [];
+  await reopenAs(chromeAndroid);
+  await act(async () => window.dispatchEvent(new Event("appinstalled")));
+  let resolve;
+  navigator.getInstalledRelatedApps = () =>
+    new Promise((done) => {
+      resolve = done;
+    });
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  await offerInstall(async () => ({ outcome: "accepted" }));
+  await act(async () => resolve([{ platform: "webapp", id: "/" }]));
+  assert.ok(button("Install app"));
+  locked();
+});
+
+test("Android Hindi guidance distinguishes a shortcut and triggers only a native install", async () => {
+  await reopenAs(chromeAndroid);
+  await press("हिंदी");
+  await press("इंस्टॉल कैसे करें");
+  assert.match(page(), /शॉर्टकट बनाएँ दिखे तो रद्द/);
+  assert.doesNotMatch(page(), /होम स्क्रीन पर जोड़ें/);
+  await offerInstall(async () => ({ outcome: "accepted" }));
+  await press("ऐप इंस्टॉल करें");
+  assert.match(page(), /सेटिंग्स → ऐप्स/);
+  assert.doesNotMatch(page(), /इंस्टॉल हो गया/);
   locked();
 });
 
@@ -444,7 +536,7 @@ test("The fallback page stays put and exposes a clean address even with a blocke
   locked();
   await reopenAs(chromeAndroid);
   assert.equal(el("a"), null);
-  assert.ok(button("Install app"));
+  assert.ok(button("How to install"));
 });
 
 test("An iPhone in-app browser hands off to Chrome and iPhone Chrome gives Hindi Share instructions", async () => {
@@ -454,7 +546,7 @@ test("An iPhone in-app browser hands off to Chrome and iPhone Chrome gives Hindi
   await reopenAs("Mozilla/5.0 (iPhone) CriOS/142.0.0.0 Mobile Safari/604.1");
   await press("हिंदी");
   assert.equal(el("main").lang, "hi-IN");
-  await press("ऐप इंस्टॉल करें");
+  await press("इंस्टॉल कैसे करें");
   assert.match(page(), /शेयर/);
   assert.match(page(), /होम स्क्रीन पर जोड़ें/);
   assert.doesNotMatch(page(), /Safari/);
@@ -488,9 +580,9 @@ test("A Hindi phone can switch the installation screen to English", async () => 
     value: "hi-IN",
   });
   await reopenAs(chromeAndroid);
-  assert.ok(button("ऐप इंस्टॉल करें"));
+  assert.ok(button("इंस्टॉल कैसे करें"));
   await press("English");
-  await press("Install app");
+  await press("How to install");
   assert.match(page(), /Chrome/);
   locked();
 });

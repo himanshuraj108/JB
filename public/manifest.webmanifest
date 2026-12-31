@@ -3,14 +3,32 @@
   "name": "JebBoli · जेब बोली",
   "short_name": "JebBoli",
   "lang": "en-IN",
+  "description": "Track income and expenses by voice or keypad in English and Hindi. बोलकर या टाइप करके रोज़ का हिसाब रखें।",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "prefer_related_applications": false,
   "related_applications": [
     { "platform": "webapp", "url": "/manifest.webmanifest", "id": "/" }
   ],
   "background_color": "#FFFFFF",
   "theme_color": "#4338CA",
+  "screenshots": [
+    {
+      "src": "/previews/entry-review.png",
+      "sizes": "824x1784",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Review sample income and expenses before saving"
+    },
+    {
+      "src": "/previews/hindi-voice.png",
+      "sizes": "824x1784",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "हिंदी में बोलकर हिसाब लिखें"
+    }
+  ],
   "icons": [
     {
       "src": "/icons/mark-192.png",

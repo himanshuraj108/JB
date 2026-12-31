@@ -7,6 +7,8 @@ import {
   Copy,
   Download,
   ExternalLink,
+  ListOrdered,
+  RefreshCw,
   Languages,
   MessageCircle,
   Phone,
@@ -124,14 +126,17 @@ function InstallGuide({ target, locale }: GuideProps) {
         ]
       : target.device === "android"
         ? [
-            t("In Chrome, tap the ⋮ menu.", "Chrome में ⋮ मेन्यू दबाएँ।"),
             t(
-              "Choose Install and create shortcut or Add to Home screen, then Install.",
-              "इंस्टॉल करें और शॉर्टकट बनाएँ या होम स्क्रीन पर जोड़ें चुनें। फिर इंस्टॉल करें दबाएँ।",
+              "In Chrome, tap ⋮ and look for Install and create shortcut.",
+              "Chrome में ⋮ दबाएँ और ‘इंस्टॉल करें और शॉर्टकट बनाएँ’ मेन्यू खोलें।",
             ),
             t(
-              "Tap the JebBoli icon on your home screen.",
-              "होम स्क्रीन पर जेब बोली का आइकन दबाएँ।",
+              "Choose Install. If you only see Create shortcut, cancel and return here.",
+              "इंस्टॉल करें चुनें। सिर्फ़ शॉर्टकट बनाएँ दिखे तो रद्द करके यहाँ लौटें।",
+            ),
+            t(
+              "Check Android Settings → Apps for JebBoli.",
+              "फ़ोन की सेटिंग्स → ऐप्स में JebBoli खोजें।",
             ),
           ]
         : [
@@ -160,28 +165,59 @@ function InstallOptions({ installation, target }: Props) {
     pending,
     install,
     canPrompt,
-    installed,
+    installState,
   } = installation;
-  const [result, setResult] = useState<"dismissed" | "manual" | undefined>();
+  const [result, setResult] = useState<
+    "dismissed" | "manual" | "guide" | undefined
+  >();
   const [retry, setRetry] = useState(false);
   const t = (en: string, hi: string) => (locale === "hi-IN" ? hi : en);
-  const manual = result === "manual" || (installed && retry);
+  const android = target.device === "android";
+  const launch = installState !== "idle";
+  const verifying = android && installState === "requested";
+  // If the offer arrives while the user reads the guide, give the native
+  // action priority immediately. Calling the prompt still requires a tap.
+  const manual =
+    (launch && retry) ||
+    result === "manual" ||
+    (result === "guide" && !canPrompt && !pending);
   const open =
-    target.device === "desktop"
-      ? t("Open JebBoli from your apps list.", "ऐप्स की सूची से जेब बोली खोलें।")
-      : t(
+    target.device === "ios"
+      ? t(
           "Tap the JebBoli icon on your home screen.",
           "होम स्क्रीन पर जेब बोली का आइकन दबाएँ।",
-        );
+        )
+      : t("Open JebBoli from your apps list.", "ऐप्स की सूची से जेब बोली खोलें।");
 
-  if (installed && !retry)
+  if (launch && !retry)
     return (
       <div className="install-options" role="status">
-        <h1>{t("Open JebBoli", "जेब बोली खोलें")}</h1>
-        <p className="install-intro">{open}</p>
+        <h1>
+          {verifying
+            ? t("Check your apps", "अपने ऐप्स देखें")
+            : android && installState === "detected"
+              ? t("JebBoli is installed", "जेब बोली इंस्टॉल हो गई है")
+              : t("Open JebBoli", "जेब बोली खोलें")}
+        </h1>
+        <p className="install-intro">
+          {verifying
+            ? t(
+                "Chrome may need a moment. Look for JebBoli in Android Settings → Apps. A shortcut alone won’t appear there.",
+                "Chrome को थोड़ा समय लग सकता है। फ़ोन की सेटिंग्स → ऐप्स में JebBoli खोजें। सिर्फ़ शॉर्टकट वहाँ नहीं दिखेगा।",
+              )
+            : open}
+        </p>
+        {verifying && (
+          <p className="install-status">
+            {t(
+              "Once it appears, open JebBoli from your apps list.",
+              "सूची में आने पर वहीं से जेब बोली खोलें।",
+            )}
+          </p>
+        )}
         <div className="install-buttons">
           <Action tone="line" onClick={() => setRetry(true)}>
-            {t("Can’t find the icon?", "आइकन नहीं मिला?")}
+            {t("Installation help", "इंस्टॉल करने में मदद")}
           </Action>
         </div>
       </div>
@@ -215,20 +251,17 @@ function InstallOptions({ installation, target }: Props) {
             )}
           </p>
         )}
-      </div>
-      {manual && target.device === "android" && !installed && (
-        <>
+        {android && !canPrompt && !pending && !launch && (
           <p className="install-status">
             {t(
-              "Inside Instagram, YouTube or another app?",
-              "Instagram, YouTube या किसी और ऐप में हैं?",
+              "Chrome may take a moment to offer installation.",
+              "Chrome में इंस्टॉल का विकल्प दिखने में थोड़ा समय लग सकता है।",
             )}
           </p>
-          <ChromeLinks target={target} locale={locale} />
-        </>
-      )}
+        )}
+      </div>
       <div className="install-buttons">
-        {(!manual || canPrompt || pending) && (
+        {canPrompt || pending ? (
           <Action
             icon={Download}
             disabled={pending}
@@ -242,11 +275,17 @@ function InstallOptions({ installation, target }: Props) {
               ? t("Check Chrome…", "Chrome में देखें…")
               : label(locale, "install")}
           </Action>
+        ) : (
+          !manual && (
+            <Action icon={ListOrdered} onClick={() => setResult("guide")}>
+              {t("How to install", "इंस्टॉल कैसे करें")}
+            </Action>
+          )
         )}
         {!manual && target.fromApp && !canPrompt && (
           <ChromeLink target={target} locale={locale} />
         )}
-        {!manual && result === "dismissed" && (
+        {!manual && result === "dismissed" && canPrompt && (
           <button
             className="link"
             type="button"
@@ -254,6 +293,11 @@ function InstallOptions({ installation, target }: Props) {
           >
             {t("Show installation steps", "इंस्टॉल करने का तरीका देखें")}
           </button>
+        )}
+        {android && manual && !canPrompt && (
+          <Action icon={RefreshCw} onClick={() => window.location.reload()}>
+            {t("Reload and check again", "पेज फिर से लोड करके जाँचें")}
+          </Action>
         )}
         {manual ? (
           <button
@@ -273,6 +317,17 @@ function InstallOptions({ installation, target }: Props) {
           </small>
         )}
       </div>
+      {manual && android && !launch && (
+        <details className="install-help">
+          <summary>
+            {t(
+              "Inside Instagram, YouTube or another app?",
+              "Instagram, YouTube या किसी और ऐप में हैं?",
+            )}
+          </summary>
+          <ChromeLinks target={target} locale={locale} />
+        </details>
+      )}
     </div>
   );
 }
@@ -324,7 +379,11 @@ export function InstallWelcome({ installation, target }: Props) {
       </div>
       <div className="install-sheet">
         {target.chrome ? (
-          <InstallOptions installation={installation} target={target} />
+          <InstallOptions
+            key={installation.installState}
+            installation={installation}
+            target={target}
+          />
         ) : (
           <ChromeWelcome target={target} locale={locale} />
         )}

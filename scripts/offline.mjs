@@ -53,7 +53,8 @@ self.addEventListener("fetch",e=>{
  e.respondWith((async()=>{
    const cache=await caches.open(version);
    const cached=await cache.match(home ? "/" : u.pathname);
-   if(req.mode==="navigate"){
+   // Revalidate install metadata even while an older app shell is still running.
+   if(req.mode==="navigate" || u.pathname==="/manifest.webmanifest"){
      try{return await fetch(req)}catch(e){if(cached)return cached;throw e}
    }
    return cached||fetch(req);

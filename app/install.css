@@ -353,3 +353,12 @@
 .install-buttons a {
   text-decoration: none;
 }
+.install-help {
+  margin-top: 12px;
+}
+.install-help summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+  color: var(--brand);
+}

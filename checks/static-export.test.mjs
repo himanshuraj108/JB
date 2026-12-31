@@ -128,6 +128,47 @@ test("Static export has a self-contained app, local icons and correctly sized in
   for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g))
     assert.ok(match[1].startsWith("/"), match[1]);
 });
+test("Chrome install metadata refers to one app with phone previews and correctly sized icons", () => {
+  const manifest = JSON.parse(read("manifest.webmanifest"));
+  const links = html.match(/<link [^>]*rel="manifest"[^>]*>/g);
+  assert.equal(links.length, 1);
+  assert.match(links[0], /href="\/manifest\.webmanifest"/);
+  assert.equal(manifest.start_url, "/");
+  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.prefer_related_applications, false);
+  for (const size of ["192x192", "512x512"]) {
+    assert.ok(
+      manifest.icons.some(
+        (icon) =>
+          icon.type === "image/png" &&
+          icon.sizes === size &&
+          icon.purpose === "any",
+      ),
+    );
+  }
+  assert.match(manifest.description, /income/);
+  assert.match(manifest.description, /हिसाब/);
+  const phones = manifest.screenshots.filter(
+    (item) => item.form_factor === "narrow",
+  );
+  assert.ok(phones.length > 0);
+  const ratios = new Set();
+  for (const shot of phones) {
+    assert.ok(shot.label);
+    assert.match(shot.src, /^\/previews\/[a-z-]+\.png$/);
+    assert.equal(shot.type, "image/png");
+    const data = readFileSync(new URL(shot.src.slice(1), dist));
+    const width = data.readUInt32BE(16),
+      height = data.readUInt32BE(20);
+    assert.equal(shot.sizes, width + "x" + height);
+    assert.ok(
+      width >= 320 && height <= 3840 && height > width && height / width <= 2.3,
+    );
+    ratios.add(height / width);
+  }
+  assert.equal(ratios.size, 1);
+});
+
 test("Launcher images are transparent and both original logo variants ship offline", () => {
   for (const path of ["icons/ledger.svg", "icons/ledger-light.svg"]) {
     assert.ok(worker.includes("/" + path));
@@ -238,7 +279,10 @@ test("Offline shell contains the emitted application scripts, styles and icons; 
   await w.run("activate");
   assert.deepEqual(w.removed, ["daily-ledger-shell-previous"]);
   for (const p of files.filter(
-    (p) => /\.(?:js|css|woff2|svg|png)$/.test(p) && p !== "sw.js",
+    (p) =>
+      /\.(?:js|css|woff2|svg|png)$/.test(p) &&
+      p !== "sw.js" &&
+      !p.startsWith("previews/"),
   ))
     assert.ok(w.cached.has("/" + p), p);
   for (const path of ["/", "/index.html", "/?utm_source=demo"])
@@ -247,6 +291,22 @@ test("Offline shell contains the emitted application scripts, styles and icons; 
   const script = files.find((p) => p.endsWith(".js") && p.startsWith("_next/"));
   assert.equal(await w.request("/" + script), script);
 });
+test("Chrome rechecks installation metadata online and can still load a cached manifest offline", async () => {
+  const w = workerMock();
+  await w.run("install");
+  const manifest = "/manifest.webmanifest";
+  assert.equal(
+    await w.request(manifest, { mode: "cors" }),
+    "manifest.webmanifest",
+  );
+  assert.deepEqual(w.calls, [origin + manifest]);
+  // Installation previews should not increase the critical offline download.
+  for (const item of JSON.parse(read("manifest.webmanifest")).screenshots) {
+    assert.equal(w.cached.has(item.src), false);
+    assert.equal(w.request(item.src, { mode: "cors" }), undefined);
+  }
+});
+
 test("Worker leaves other origins, mutations, account paths, partial content and dynamic requests alone", async () => {
   const w = workerMock();
   await w.run("install");

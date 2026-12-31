@@ -1,4 +1,16 @@
-# JebBoli 1.3.0 verification
+# JebBoli 1.3.1 verification
+
+31 December 2026 · Node.js 24.24.0
+
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed with 89 application tests and 10 export tests.
+
+- The Android flow distinguishes Chrome's native offer from instructions. A delayed offer replaces the guide and waits for a tap. A dismissed prompt returns to the guide option.
+- Simulated a delay between accepting the install and detection of the installed web app. An unrelated app or a late response from a previous attempt cannot confirm the current install. The browser tab stays locked throughout.
+- Verified the retry and Hindi instructions in a local Chrome preview with simulated Android states at 320 × 568, 360 × 740 and 390 × 844. The temporary fixtures were removed before building.
+- Checked the exported manifest link, app ID, launch URL, icon sizes and two narrow installation previews. The service worker rechecks the manifest online and falls back to its cached copy offline. The previews stay outside the mandatory offline cache.
+- Android packaging still needs an on-device check. After accepting Install, look for JebBoli in Android Settings → Apps. Open it from the launcher, verify that it opens without the address bar and test reopening offline. If the menu only offers Create shortcut, cancel and retry in a normal Chrome tab. A home screen icon by itself is inconclusive.
+
+## Previous verification for 1.3.0
 
 31 December 2026 · Node.js 24.24.0
 

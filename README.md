@@ -2,7 +2,7 @@
 
 JebBoli · जेब बोली
 
-**Version 1.3.0** · English and Hindi · India
+**Version 1.3.1** · English and Hindi · India
 
 JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
 
@@ -13,8 +13,11 @@ A mobile-first personal income and expense ledger for India. The app uses Next.j
 Share [jebboli.vercel.app](https://jebboli.vercel.app/) for the first 100 users. There is no user counter, automatic domain switch or sign-up limit.
 
 1. Open the link in Chrome. Inside Instagram, YouTube and other embedded browsers, tap **Open in Chrome**. If the phone blocks it, copy the address into Chrome. A desktop visitor in another browser can use **Copy link**.
-2. Choose **Install app** or **ऐप इंस्टॉल करें**. Follow the Chrome prompt or the on-screen steps. On an iPhone or iPad use **Share → Add to Home Screen** and enable **Open as Web App** when available.
-3. Launch JebBoli from the home screen or apps list. The first launch asks for the ledger language. Switch the installation instructions between English and हिंदी using the language button.
+2. Tap **Install app** or **ऐप इंस्टॉल करें** when Chrome offers installation. Otherwise **How to install** or **इंस्टॉल कैसे करें** shows device-specific steps. A late Chrome offer replaces the guide automatically. On an iPhone or iPad use **Share → Add to Home Screen** and enable **Open as Web App** when available.
+3. On Android, select **Install**. If the only choice is **Create shortcut**, cancel and return to the guide. Chrome may take a moment to finish installing. Check **Settings → Apps** for JebBoli. The site checks for its own installed web app when Chrome supports detection. A browser shortcut alone does not appear in that list.
+4. Launch JebBoli from the home screen or apps list. The first launch asks for the ledger language. Switch the installation instructions between English and हिंदी using the language button.
+
+The Android browser controls whether it can install a WebAPK. [Chrome can fall back to a shortcut](https://web.dev/learn/pwa/installation/#shortcuts) if its packaging service is unavailable. The [appinstalled event can arrive before installation completes](https://web.dev/learn/pwa/detection/). This build distinguishes that event from a positive installed-app check. The app manifest includes English and Hindi sample previews for Chrome’s install dialog.
 
 Only a top-level standalone launch opens the ledger. A regular tab always shows installation or launch instructions, even after installation. The app ignores older browser choices. Browser hints and social referrers help select instructions locally. A custom tab can look like Chrome, so the Android steps include a second Chrome link. The link always uses the current site root and drops incoming parameters.
 
