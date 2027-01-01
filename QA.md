@@ -1,4 +1,15 @@
-# JebBoli 1.3.3 verification
+# JebBoli 1.3.4 verification
+
+1 January 2027 · Node.js 24.24.0
+
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed with 105 application tests and 11 export tests.
+
+- A spoken meal with a single price goes to Food expense review. With two different prices for one meal, the user chooses. Tests cover prices before and after the food, item counts, paise, separate purchases, negative statements and incomplete batches.
+- Tested both price buttons, editing, keypad entry, retry, cancellation and hidden amounts with simulated speech. Only Save writes to the ledger. An unfinished transcript still needs a tap on Check entries before the price choices appear.
+- In a local Chromium 141 preview, tested Hindi and English at 320 × 568, 360 × 740 and 393 × 805 with simulated standalone mode and speech. Both prices fit and reloading showed the selected expense once.
+- Real Android microphone recognition still needs an on-device check. Try “रात में 90 रुपये का डोसा खाया” and then “रात में 40 का डोसा खाया 90 रुपये का”. Verify the two choices in the second case and discard the test entries.
+
+## Previous verification for 1.3.3
 
 1 January 2027 · Node.js 24.24.0
 

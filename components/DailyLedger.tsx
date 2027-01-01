@@ -48,7 +48,14 @@ import {
 } from "./ui";
 import { Home, History, Reports, Saved, type BookFilter } from "./Overview";
 import { Editor, Review, Details, type Draft, type FormState } from "./Entries";
-import { VoiceError, ChooseKind, Consent, Listening, Answer } from "./Voice";
+import {
+  VoiceError,
+  ChooseAmount,
+  ChooseKind,
+  Consent,
+  Listening,
+  Answer,
+} from "./Voice";
 import { Settings, Privacy, Backup, Help } from "./Preferences";
 import { InstallWelcome } from "./Install";
 import { useInstallation } from "./useInstallation";
@@ -621,9 +628,18 @@ function Ledger({
     const actualDay = indiaDay(new Date());
     setToday(actualDay);
     const result = parseFinal(text, locale);
+    if (result.type !== "clarify") setNote("");
     if (result.type === "draft") {
       setEntry(null);
       review({ day: actualDay, source, lines: result.lines });
+    } else if (result.type === "chooseAmount") {
+      go("home");
+      setPanel({
+        ...result,
+        day: actualDay,
+        source,
+        heard: stateRef.current?.profile.hidden ? undefined : text.trim(),
+      });
     } else if (result.type === "chooseKind") {
       go("home");
       setPanel({ ...result, day: actualDay, source });
@@ -870,6 +886,26 @@ function Ledger({
       )}
       {typeof panel === "object" && panel?.type === "voiceError" && (
         <VoiceError reason={panel.reason} heard={panel.heard} />
+      )}
+      {typeof panel === "object" && panel?.type === "chooseAmount" && (
+        <ChooseAmount
+          choice={panel}
+          edit={
+            panel.heard ? () => voiceFailure("unclear", panel.heard) : undefined
+          }
+          choose={(amountPaise) => {
+            review(
+              {
+                day: panel.day,
+                source: panel.source,
+                lines: [
+                  { kind: "expense", category: panel.category, amountPaise },
+                ],
+              },
+              panel.day,
+            );
+          }}
+        />
       )}
       {typeof panel === "object" && panel?.type === "chooseKind" && (
         <ChooseKind

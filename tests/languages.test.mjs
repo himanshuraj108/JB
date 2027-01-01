@@ -155,6 +155,93 @@ test("A complete statement still goes straight to review", () => {
     lines: [{ kind: "expense", category: "other", amountPaise: 50000 }],
   });
 });
+test("Two prices for one meal require an explicit choice in either interface", () => {
+  for (const lang of [hi, en]) {
+    for (const text of [
+      "रात में ₹40 का डोसा खाया 120 रुपए का",
+      "रात में ₹ ४० का डोसा खाया, १२० रुपये का।",
+      "मैंने रात में चालीस रुपये का डोसा खाया एक सौ बीस रुपये का",
+      "raat me 40 ka dosa khaya 120 rupaye ka",
+      "I spent ₹40 on dosa or ₹120",
+    ]) {
+      assert.deepEqual(
+        parseFinal(text, lang),
+        { type: "chooseAmount", amountsPaise: [4000, 12000], category: "food" },
+        text,
+      );
+    }
+  }
+});
+
+test("A single spoken price before or after a meal goes to food expense review", () => {
+  for (const [text, lang] of [
+    ["रात में ₹120 का डोसा खाया", hi],
+    ["आज रात मैंने १२० रुपये का मसाला डोसा खाया।", hi],
+    ["डोसा खाया 120 रुपए का", hi],
+    ["मैंने एक डोसा खाया 120 रुपए का", hi],
+    ["दो डोसे 120 रुपये के", hi],
+    ["आज ₹120 का एक डोसा खाया था", hi],
+    ["raat me ek sau bees rupay ka dosa khaya", hi],
+    ["डोसा 120 रुपए का खाया", hi],
+    ["आज मैंने डोसे पर ₹120 खर्च किए", hi],
+    ["मैंने एक सौ बीस रुपये का खाना खाया", hi],
+    ["aaj maine raat mein 120 ka dosa khaya", en],
+    ["₹120 डोसा", hi],
+    ["आज 120 रुपये की चाय पी", hi],
+    ["I had a dosa for 120 rupees.", en],
+    ["I had a dosa for 120 rupees.", hi],
+    ["I spent 120 on dosa", en],
+    ["I spent 120 on a dosa", en],
+    ["I ate a dosa for one hundred twenty rupees", en],
+  ]) {
+    assert.deepEqual(
+      parseFinal(text, lang),
+      {
+        type: "draft",
+        lines: [{ kind: "expense", category: "food", amountPaise: 12000 }],
+      },
+      text,
+    );
+  }
+});
+
+test("Food phrases retain paise, reject unsafe guesses and keep separate items separate", () => {
+  assert.deepEqual(
+    parseFinal("₹५०.५० का डोसा खाया 120.05 रुपये का", hi).amountsPaise,
+    [5050, 12005],
+  );
+  for (const text of [
+    "कल रात में ₹50 का डोसा खाया",
+    "₹50 का डोसा नहीं खाया",
+    "50 का डोसा खाया और 120 रुपये",
+    "50 का डोसा खाया -120 रुपए का",
+    "₹50 का डोसा खाया 0 रुपए का",
+    "₹50 का डोसा खाया 10,00,000 रुपए का",
+    "₹50 का डोसा खाया ₹120 का ₹190 का",
+    "रात में ₹40 का डोसा खाया 120 रुपये का और 20 चाय",
+    "₹40 का डोसा खाया 120 का उधार",
+    "₹40 का डोसा खाया 120.001 रुपये का",
+    "I had a dosa for ₹50 and 120",
+    "I did not spend 50 on dosa",
+    "₹40 का डोसा खाया 120 रुपए का" + " ".repeat(300),
+  ]) {
+    for (const lang of [hi, en])
+      assert.equal(parseFinal(text, lang).type, "clarify", text);
+  }
+  assert.equal(parseFinal("मैंने एक डोसा खाया", hi).type, "clarify");
+  assert.equal(parseFinal("एक डोसा", hi).type, "clarify");
+  assert.equal(parseFinal("₹5 की चाय पी", hi).lines[0].amountPaise, 500);
+  assert.equal(parseFinal("दो समोसा खाया", hi).type, "clarify");
+  assert.equal(
+    parseFinal("मैंने एक सौ पचास रुपये का डोसा खाया", hi).lines[0].amountPaise,
+    15000,
+  );
+  assert.deepEqual(parseFinal("₹50 का डोसा खाया और ₹120 की चाय पी", hi).lines, [
+    { kind: "expense", category: "food", amountPaise: 5000 },
+    { kind: "expense", category: "food", amountPaise: 12000 },
+  ]);
+});
+
 test("Amount-only recognition never selects a number from an invalid or incomplete batch", () => {
   for (const lang of [hi, en]) {
     for (const text of [

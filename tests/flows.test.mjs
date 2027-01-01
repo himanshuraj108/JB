@@ -941,6 +941,99 @@ test("Hindi heard in English mode can be cancelled or assigned to income", async
   assert.equal(rows[0].kind, "income");
   assert.equal(rows[0].amountPaise, 50000);
 });
+const mealWithTwoPrices = "रात में ₹40 का डोसा खाया 90 रुपए का";
+test("Two dosa prices offer both buttons in Hindi and only the selected expense can be saved", async () => {
+  const mic = await speechSession(true);
+  await mic.result(mealWithTwoPrices);
+  assert.equal(el("dialog h2").textContent, "सही रकम कौन सी है?");
+  assert.ok(button("₹40", "dialog"));
+  assert.ok(button("₹90", "dialog"));
+  assert.equal(el(".review-page, dialog textarea, dialog [role=alert]"), null);
+  assert.equal((await readLedger()).rows.length, 0);
+  await press("₹90", "dialog");
+  assert.equal(el("dialog"), null);
+  assert.equal(el(".review-page .single h2").textContent, "खाना");
+  assert.equal(el(".review-page .expense").textContent, "−₹90");
+  assert.doesNotMatch(page(), /₹40/);
+  assert.equal((await readLedger()).rows.length, 0);
+  await press("सेव करें");
+  const { rows } = await readLedger();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].kind, "expense");
+  assert.equal(rows[0].amountPaise, 9000);
+  assert.equal(rows[0].source, "voice");
+  assert.equal(rows[0].category, "food");
+  assert.doesNotMatch(JSON.stringify(rows), /डोसा|₹40/);
+});
+
+test("The English price prompt supports cancel, correct, manual amount and retry", async () => {
+  const mic = await speechSession();
+  await mic.result(mealWithTwoPrices);
+  assert.equal(el("dialog h2").textContent, "Which amount is right?");
+  await press("Cancel", "dialog");
+  assert.equal(el("dialog"), null);
+  await press("Tap to speak", ".dock");
+  await mic.result(mealWithTwoPrices);
+  await press("Edit my words", "dialog");
+  assert.equal(el("textarea").value, mealWithTwoPrices);
+  await fill("textarea", "I had a dosa for 70 rupees");
+  await press("Check entries", "form");
+  assert.equal(el(".review-page .expense").textContent, "−₹70");
+  await press("Discard");
+  await press("Tap to speak", ".dock");
+  await mic.result(mealWithTwoPrices);
+  await press("Enter a different amount", "dialog");
+  assert.equal(el("#money").value, "");
+  await fill("#money", "80");
+  await press("Review entry");
+  assert.equal(el(".review-page .expense").textContent, "−₹80");
+  assert.equal(el(".review-page .single h2").textContent, "Food");
+  await press("Discard");
+  await press("Tap to speak", ".dock");
+  await mic.result("I spent ₹40 on dosa or ₹90");
+  await press("Say it again", "dialog");
+  await mic.result("₹40 का डोसा खाया");
+  assert.equal(el(".review-page .expense").textContent, "−₹40");
+  assert.equal((await readLedger()).rows.length, 0);
+});
+
+test("An interim two-price transcript stays editable until checked, including selection of the first price", async () => {
+  const mic = await speechSession(true);
+  await mic.result(mealWithTwoPrices, false);
+  await mic.end();
+  assert.equal(el("textarea").value, mealWithTwoPrices);
+  assert.equal(el(".price-choices, .review-page"), null);
+  await press("हिसाब जाँचें", "form");
+  await press("₹40", "dialog");
+  assert.equal(el(".review-page .expense").textContent, "−₹40");
+  assert.equal((await readLedger()).rows.length, 0);
+  await press("सेव करें");
+  const { rows } = await readLedger();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].amountPaise, 4000);
+  assert.equal(rows[0].source, "tap");
+});
+
+test("The price prompt hides values and clears its transcript on a privacy change", async () => {
+  const mic = await speechSession();
+  await mic.result(mealWithTwoPrices);
+  const { profile } = await readLedger();
+  await preferences(profile.epoch, { hidden: true });
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  await settle();
+  assert.equal(el("dialog"), null);
+  await press("Tap to speak", ".dock");
+  await mic.result(mealWithTwoPrices);
+  assert.doesNotMatch(
+    el("dialog").outerHTML,
+    /40|90|डोसा|Edit my words|Listen/,
+  );
+  assert.equal(el(".price-choices, textarea"), null);
+  await press("Show amounts", "dialog");
+  assert.ok(button("₹90", "dialog"));
+  assert.equal((await readLedger()).rows.length, 0);
+});
+
 test("Interim speech stays editable after Stop and no-speech, never a final command", async () => {
   const mic = await speechSession();
   await mic.result("I earned 500", false);

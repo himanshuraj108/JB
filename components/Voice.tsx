@@ -18,6 +18,7 @@ import {
   type MessageKey,
 } from "@/lib/languages";
 import { sum, spending } from "@/lib/dates";
+import type { AmountChoice } from "@/lib/ledger";
 import {
   Action,
   Sheet,
@@ -25,6 +26,7 @@ import {
   Notice,
   Head,
   Read,
+  Badge,
   Breakdown,
   Row,
   useUI,
@@ -121,6 +123,85 @@ export function Consent({ allow }: { allow: () => void }) {
       >
         {l("keypad")}
       </Action>
+    </Sheet>
+  );
+}
+export function ChooseAmount({
+  choice,
+  choose,
+  edit,
+}: {
+  choice: AmountChoice;
+  choose: (amountPaise: number) => void;
+  edit?: () => void;
+}) {
+  const {
+    l,
+    t,
+    panel,
+    profile,
+    money,
+    locale,
+    startVoice,
+    manual,
+    update,
+    busy,
+  } = useUI();
+  const title = t("Which amount is right?", "सही रकम कौन सी है?");
+  const [first, second] = choice.amountsPaise;
+  const description = t("Two prices for food", "खाने की दो रकमें मिलीं");
+  return (
+    <Sheet title={title} close={() => panel(null)}>
+      {profile.hidden ? (
+        <Action disabled={busy} onClick={() => void update({ hidden: false })}>
+          {l("show")}
+        </Action>
+      ) : (
+        <>
+          <div className="flex items-center gap-3">
+            <Badge category={choice.category} />
+            <span className="grow">{description}</span>
+            <Read
+              text={
+                description +
+                ". " +
+                title +
+                " " +
+                spokenMoney(locale, first) +
+                t(" or ", " या ") +
+                spokenMoney(locale, second) +
+                "?"
+              }
+            />
+          </div>
+          <div className="price-choices">
+            {choice.amountsPaise.map((value) => (
+              <Action key={value} onClick={() => choose(value)}>
+                {money(value)}
+              </Action>
+            ))}
+          </div>
+          <p className="text-center text-secondary text-sm">
+            {t("Check the entry before saving.", "सेव करने से पहले हिसाब जाँच लें।")}
+          </p>
+          <Action
+            icon={Keyboard}
+            className="mt-5"
+            tone="line"
+            onClick={() => manual("expense")}
+          >
+            {t("Enter a different amount", "दूसरी रकम भरें")}
+          </Action>
+        </>
+      )}
+      <Action className="mt-2" icon={Mic} tone="bare" onClick={startVoice}>
+        {l("repeat")}
+      </Action>
+      {edit && !profile.hidden && (
+        <Action tone="bare" onClick={edit}>
+          {t("Edit my words", "शब्द सुधारें")}
+        </Action>
+      )}
     </Sheet>
   );
 }

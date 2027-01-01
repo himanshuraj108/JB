@@ -118,7 +118,7 @@ export function Settings({ offlineReady }: { offlineReady: boolean }) {
         </Notice>
       </div>
       <p className="mt-6 text-sm text-center">
-        {l("app")} · {l("version")} 1.3.3
+        {l("app")} · {l("version")} 1.3.4
         {offlineReady && <span className="block mt-1">{l("ready")}</span>}
       </p>
       {erase && (
@@ -245,8 +245,8 @@ export function Help() {
             <h3>{l("add")}</h3>
             <p>
               {t(
-                "Tap the mic and say an amount. Choose Income or Expense if asked. You can also use the keypad.",
-                "माइक दबाकर रकम बोलें। पूछे जाने पर कमाई या खर्च चुनें। आप रकम खुद भी भर सकते हैं।",
+                "Tap the mic and say an amount. Choose Income or Expense if asked. If you see two prices for one item, tap the right one or use the keypad.",
+                "माइक दबाकर रकम बोलें। पूछे जाने पर कमाई या खर्च चुनें। एक चीज़ की दो कीमतें दिखें तो सही रकम चुनें या खुद भरें।",
               )}
             </p>
           </div>
