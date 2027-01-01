@@ -1,4 +1,15 @@
-# JebBoli 1.3.4 verification
+# JebBoli 1.3.5 verification
+
+1 January 2027 · Node.js 24.24.0
+
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed with 112 application tests and 11 export tests.
+
+- Tested three purchases in Hindi, Hinglish and English with missing separators. Review distinguishes two meals and a metro recharge and shows total spending. An unclear purchase keeps the list open for correction. Two different prices for one dosa still prompt for a choice.
+- Checked editing, removing a row, recalculating totals, hiding amounts and double tapping Save. Item names stay in review. The ledger stores each confirmed expense without the temporary labels or raw text.
+- Checked the production export in Chromium 141 at 320 × 568, 360 × 740, 393 × 805 and 412 × 850 in simulated standalone mode. Tested final speech results, two successive segments and an interrupted transcript followed by Check entries. Each run showed the expected three entries and retained the correct balance on reload.
+- Speech was simulated. To check a real Android microphone, try “45 का डोसा खाया 400 का मेट्रो रिचार्ज करवाया और फिर 35 की बिरयानी खाई”. Confirm the three amounts and ₹480 total, then discard the test entries.
+
+## Previous verification for 1.3.4
 
 1 January 2027 · Node.js 24.24.0
 

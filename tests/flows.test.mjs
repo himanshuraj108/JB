@@ -941,6 +941,105 @@ test("Hindi heard in English mode can be cancelled or assigned to income", async
   assert.equal(rows[0].kind, "income");
   assert.equal(rows[0].amountPaise, 50000);
 });
+const dailyPurchases =
+  "आज मैं ₹45 का डोसा खाया 400 का मेट्रो में रिचार्ज करवाया और उसके ₹35 का बिरयानी खाया";
+const reviewTitles = () =>
+  Array.from(
+    document.querySelectorAll(".review-line .row-copy b"),
+    (node) => node.textContent,
+  );
+test("A spoken list shows three named expenses and saves only once after review", async () => {
+  const mic = await speechSession(true);
+  await mic.result("आज मैं ₹45 का डोसा खाया", false);
+  await mic.result(dailyPurchases);
+  assert.equal(el("dialog"), null);
+  assert.deepEqual(reviewTitles(), ["डोसा", "मेट्रो रिचार्ज", "बिरयानी"]);
+  assert.deepEqual(
+    Array.from(
+      document.querySelectorAll(".review-line small"),
+      (n) => n.textContent,
+    ),
+    ["खाना", "यात्रा", "खाना"],
+  );
+  assert.equal(el(".report-net span").textContent, "कुल खर्च");
+  assert.equal(el(".report-net b").textContent, "₹480");
+  assert.equal((await readLedger()).rows.length, 0);
+  const save = button("सभी 3 हिसाब सेव करें");
+  await act(async () => {
+    save.click();
+    save.click();
+  });
+  await settle();
+  const { rows } = await readLedger();
+  assert.deepEqual(
+    rows
+      .map((row) => [row.amountPaise, row.category])
+      .sort((a, b) => a[0] - b[0]),
+    [
+      [3500, "food"],
+      [4500, "food"],
+      [40000, "travel"],
+    ],
+  );
+  assert.ok(
+    rows.every((row) => row.kind === "expense" && row.source === "voice"),
+  );
+  assert.doesNotMatch(
+    JSON.stringify(rows),
+    /डोसा|बिरयानी|metroRecharge|biryani|names|transcript/,
+  );
+  await unmount();
+  await mount();
+  assert.equal(el(".balance-amount").textContent, "−₹480");
+});
+
+test("Item names follow their own entries through edits, deletion and discard", async () => {
+  const mic = await speechSession();
+  await mic.result(dailyPurchases);
+  assert.deepEqual(reviewTitles(), ["Dosa", "Metro recharge", "Biryani"]);
+  await press(document.querySelectorAll(".review-line .ledger-row")[1]);
+  await fill("#money", "300");
+  await press("Review changes");
+  assert.equal(el(".report-net b").textContent, "₹380");
+  assert.deepEqual(reviewTitles(), ["Dosa", "Metro recharge", "Biryani"]);
+  await press("Delete Dosa");
+  await press("Delete", "dialog");
+  assert.deepEqual(reviewTitles(), ["Metro recharge", "Biryani"]);
+  assert.equal(el(".report-net b").textContent, "₹335");
+  await press(document.querySelectorAll(".review-line .ledger-row")[0]);
+  await press("Income");
+  await press("Review changes");
+  assert.deepEqual(reviewTitles(), ["Work", "Biryani"]);
+  assert.equal(el(".report-net b").textContent, "+₹265");
+  await press("Discard");
+  assert.equal((await readLedger()).rows.length, 0);
+});
+
+test("A stopped list can be checked in one tap and an unclear list is retained for correction", async () => {
+  const mic = await speechSession(true);
+  await mic.result(dailyPurchases, false);
+  await mic.end();
+  assert.equal(el("textarea").value, dailyPurchases);
+  assert.equal(el(".review-page"), null);
+  await press("हिसाब जाँचें", "form");
+  assert.equal(el(".report-net b").textContent, "₹480");
+  await press("रद्द करें");
+  await press("बोलने के लिए दबाएँ", ".dock");
+  const unknown = dailyPurchases.replace("मेट्रो", "अज्ञात");
+  await mic.result(unknown);
+  assert.match(el("dialog").textContent, /हर रकम के साथ/);
+  await press("हिसाब जाँचें", "form");
+  assert.match(el("dialog [role=alert]").textContent, /हर रकम के साथ/);
+  assert.equal(el("textarea").value, unknown);
+  assert.equal(el(".review-page"), null);
+  assert.equal((await readLedger()).rows.length, 0);
+  await fill("textarea", dailyPurchases);
+  await press("हिसाब जाँचें", "form");
+  assert.equal(el(".report-net b").textContent, "₹480");
+  assert.equal(el("dialog, .toast"), null);
+  assert.equal((await readLedger()).rows.length, 0);
+});
+
 const mealWithTwoPrices = "रात में ₹40 का डोसा खाया 90 रुपए का";
 test("Two dosa prices offer both buttons in Hindi and only the selected expense can be saved", async () => {
   const mic = await speechSession(true);

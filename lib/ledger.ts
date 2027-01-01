@@ -44,7 +44,7 @@ export type AmountChoice = {
   amountsPaise: [number, number];
 };
 export type ParseResult =
-  | { type: "draft"; lines: Line[] }
+  | { type: "draft"; lines: Line[]; names?: (ReviewItem | undefined)[] }
   | { type: "chooseKind"; amountPaise: number }
   | AmountChoice
   | { type: "query"; field: "expense" | "net" }
@@ -187,6 +187,41 @@ export function toPaise(input: string): number {
 // It is safer to request a repeat than to silently discard part of a sentence.
 const aliases = new Map<string, string>([
   ["आज", "aaj"],
+  ["मैं", "maine"],
+  ["मै", "maine"],
+  ["main", "maine"],
+  ["फिर", "phir"],
+  ["fir", "phir"],
+  ["उसके", "uske"],
+  ["बाद", "baad"],
+  ["इसके", "uske"],
+  ["iske", "uske"],
+  ["बिरयानी", "biryani"],
+  ["बिरियानी", "biryani"],
+  ["बिर्यानी", "biryani"],
+  ["biriyani", "biryani"],
+  ["खाइ", "khayi"],
+  ["khai", "khayi"],
+  ["मेट्रो", "metro"],
+  ["मैट्रो", "metro"],
+  ["कार्ड", "card"],
+  ["मोबाइल", "mobile"],
+  ["फोन", "mobile"],
+  ["फ़ोन", "mobile"],
+  ["रिचार्ज", "recharge"],
+  ["रीचार्ज", "recharge"],
+  ["करवाया", "karaya"],
+  ["कराया", "karaya"],
+  ["करवाए", "karaya"],
+  ["डलवाया", "dalvaya"],
+  ["भरवाया", "bharvaya"],
+  ["dalwaya", "dalvaya"],
+  ["bharwaya", "bharvaya"],
+  ["करवाई", "karaya"],
+  ["कराई", "karaya"],
+  ["karwaya", "karaya"],
+  ["karvaya", "karaya"],
+  ["karwaaya", "karaya"],
   ["मैंने", "maine"],
   ["मैने", "maine"],
   ["मेने", "maine"],
@@ -301,6 +336,8 @@ const aliases = new Map<string, string>([
   ["kamayein", "kamaye"],
 ]);
 const categories = new Map<string, Category>([
+  ["biryani", "food"],
+  ["metro", "travel"],
   ["kamaye", "work"],
   ["income", "work"],
   ["sabzi", "food"],
@@ -421,31 +458,143 @@ function normalizeCurrency(input: string) {
     .replace(/([\d०-९])\s*₹(?=\s|$)/gu, "$1 rupees");
 }
 
+// Item names are temporary review hints. Only normal, validated ledger
+// lines can reach storage. Never persist the speaker's words.
+export type ReviewItem =
+  | "dosa"
+  | "biryani"
+  | "metroRecharge"
+  | "mobileRecharge"
+  | "tea"
+  | "samosa"
+  | "idli"
+  | "coffee";
+type Item = { line: Line; name?: ReviewItem };
+type Clause = Item | AmountChoice | Extract<ParseResult, { type: "clarify" }>;
+type ReadClause = (text: string) => Clause;
+const unsupported = { type: "clarify", reason: "unsupported" } as const;
+
+function item(price: string, category: Category, name?: ReviewItem): Clause {
+  try {
+    const line: Line = {
+      kind: category === "work" ? "income" : "expense",
+      category,
+      amountPaise: toPaise(price),
+    };
+    return { line, name };
+  } catch {
+    return { type: "clarify", reason: "amount" };
+  }
+}
+
+function itemName(word: string): ReviewItem | undefined {
+  switch (word) {
+    case "dosa":
+    case "biryani":
+    case "idli":
+    case "coffee":
+    case "samosa":
+      return word;
+    case "chai":
+    case "tea":
+      return "tea";
+  }
+}
+
+// A complete clause takes priority. In particular a second price for the
+// same meal must keep its price picker. For omitted conjunctions only split
+// where independent, complete entries consume every word. Reject competing
+// readings, incomplete tails and batches containing unresolved choices.
+function parsePurchases(parts: string[], read: ReadClause): ParseResult {
+  if (parts.length > 4) return { type: "clarify", reason: "limit" };
+  const items: Item[] = [];
+  for (const part of parts) {
+    const whole = read(part);
+    if ("line" in whole) {
+      items.push(whole);
+    } else if (whole.type === "chooseAmount") {
+      return parts.length === 1 ? whole : unsupported;
+    } else if (whole.reason !== "unsupported") {
+      return whole;
+    } else {
+      const split = separatePurchases(part, read);
+      if (!split) return unsupported;
+      items.push(...split);
+    }
+    if (items.length > 4) return { type: "clarify", reason: "limit" };
+  }
+  const lines = items.map((entry) => entry.line);
+  const names = items.map((entry) => entry.name);
+  return lines.length > 1 && names.some(Boolean)
+    ? { type: "draft", lines, names }
+    : { type: "draft", lines };
+}
+
+function separatePurchases(
+  phrase: string,
+  read: ReadClause,
+): Item[] | undefined {
+  const words = phrase.split(" ");
+  // A boundary must start a new price or a new action. Restrict the search
+  // to recognised starts and memoize the remaining suffix of each split.
+  const cuts = [0];
+  for (let i = 1; i < words.length; i++) {
+    // "spent 50 100 on tea" is ambiguous. Never split a run of numbers.
+    if (
+      (/^₹?[\d०-९]/u.test(words[i]) &&
+        !/^(?:₹?[\d०-९][\d०-९.,]*|rupees?|rupaye)$/u.test(words[i - 1])) ||
+      /^(?:spent|earned|ate|had|bought|recharged|i)$/.test(words[i]) ||
+      /^(?:khaya|khayi|pi|piya|li|liya|karaya|kiya|kiye|kamaye)$/.test(
+        words[i - 1],
+      )
+    )
+      cuts.push(i);
+  }
+  if (cuts.length === 1) return;
+  cuts.push(words.length);
+  const memo = new Map<number, Item[][]>();
+  function ways(start: number): Item[][] {
+    if (start === cuts.length - 1) return [[]];
+    const cached = memo.get(start);
+    if (cached) return cached;
+    const results: Item[][] = [];
+    for (let end = start + 1; end < cuts.length; end++) {
+      const part = read(words.slice(cuts[start], cuts[end]).join(" "));
+      if (!("line" in part)) continue;
+      for (const rest of ways(end)) {
+        results.push([part, ...rest]);
+        if (results.length > 1) {
+          memo.set(start, results);
+          return results;
+        }
+      }
+    }
+    memo.set(start, results);
+    return results;
+  }
+  const options = ways(0);
+  return options.length === 1 ? options[0] : undefined;
+}
+
 // A repeated price for one food item is a question, never a second entry.
 // Match the entire clause, including both prices, before offering a choice.
-function foodPrice(first: string, second?: string): ParseResult {
+function foodPrice(word: string, first: string, second?: string): Clause {
+  if (second === undefined) return item(first, "food", itemName(word));
   try {
     const amountPaise = toPaise(first);
-    if (second !== undefined) {
-      const other = toPaise(second);
-      if (amountPaise === other)
-        return { type: "clarify", reason: "unsupported" };
-      return {
-        type: "chooseAmount",
-        amountsPaise: [amountPaise, other],
-        category: "food",
-      };
-    }
+    const other = toPaise(second);
+    if (amountPaise === other) return unsupported;
     return {
-      type: "draft",
-      lines: [{ kind: "expense", category: "food", amountPaise }],
+      type: "chooseAmount",
+      amountsPaise: [amountPaise, other],
+      category: "food",
     };
   } catch {
     return { type: "clarify", reason: "amount" };
   }
 }
 
-function hindiMeal(clause: string): ParseResult | undefined {
+function hindiMeal(clause: string): Clause | undefined {
   const meal = clause
     .replace(/^(?:raat|shaam|subah|dopahar)(?: mein| ko)? (?:maine )?/, "")
     .replace(/\bmasala dosa\b/, "dosa")
@@ -458,7 +607,7 @@ function hindiMeal(clause: string): ParseResult | undefined {
     );
   if (count && categories.get(count[1]) === "food")
     return count[2]
-      ? foodPrice(count[2])
+      ? foodPrice(count[1], count[2])
       : { type: "clarify", reason: "unsupported" };
   // "50 ka dosa khaya", possibly followed by a different price.
   const before =
@@ -466,13 +615,14 @@ function hindiMeal(clause: string): ParseResult | undefined {
       meal,
     );
   if (before && categories.get(before[2]) === "food")
-    return foodPrice(before[1], before[3]);
+    return foodPrice(before[2], before[1], before[3]);
   // "dosa khaya 120 rupaye ka" or "dosa 120 ka khaya".
   const after =
     /^([a-z]+)(?: (?:khaya|khayi|pi|piya|liya|li))? (₹?[\d०-९.,]+)(?: rupaye)?(?: k[aei](?: (?:khaya|khayi|pi|piya|liya|li))?)?$/.exec(
       meal,
     );
-  if (after && categories.get(after[1]) === "food") return foodPrice(after[2]);
+  if (after && categories.get(after[1]) === "food")
+    return foodPrice(after[1], after[2]);
 }
 
 function parseHindi(input: string): ParseResult {
@@ -483,7 +633,8 @@ function parseHindi(input: string): ParseResult {
     .normalize("NFC")
     .toLowerCase()
     .replace(/[?।.!]$/u, "")
-    .replace(/,\s+/gu, " , ")
+    .replace(/(^|\s)(रु|rs)\.(?=\s)/gu, "$1$2")
+    .replace(/,\s+|[।!]\s*|\.\s+/gu, " , ")
     .split(/\s+/)
     .map((s) => aliases.get(s) ?? s);
   const phrase = numberWords(words, true)
@@ -502,52 +653,70 @@ function parseHindi(input: string): ParseResult {
   const body = phrase.replace(/^(?:aaj|maine) /, "");
   const amount = amountOnly(body);
   if (amount) return amount;
-  const parts = body.split(" aur ");
-  if (parts.length > 4) return { type: "clarify", reason: "limit" };
-  const lines: Line[] = [];
-  for (const clause of parts) {
-    const meal = hindiMeal(clause);
-    if (meal) {
-      if (meal.type === "draft") {
-        lines.push(...meal.lines);
-        continue;
-      }
-      if (parts.length > 1) return { type: "clarify", reason: "unsupported" };
-      return meal;
-    }
-    const part = clause
-      .replace(
-        /^([a-z]+) mein (₹?[\d०-९.,]+(?: rupaye)?)( kharch (?:kiye|kiya))?$/,
-        "$2 $1$3",
-      )
-      .replace(
-        /^(₹?[\d०-९.,]+(?: rupaye)?) kharch (?:kiya|kiye)$/,
-        "$1 kharch",
-      );
-    const m =
-      /^(₹?[\d०-९.,]+)(?: rupaye)? ([a-z]+)(?: (?:mein )?kharch (?:kiye|kiya))?$/.exec(
-        part,
-      );
-    if (!m) return { type: "clarify", reason: "unsupported" };
-    const category = categories.get(m[2]);
-    if (!category || (category === "work" && part.includes("kharch")))
-      return { type: "clarify", reason: "unsupported" };
-    try {
-      lines.push({
-        kind: category === "work" ? "income" : "expense",
-        category,
-        amountPaise: toPaise(m[1]),
-      });
-    } catch {
-      return { type: "clarify", reason: "amount" };
-    }
-  }
-  return { type: "draft", lines };
+  const parts = body
+    .replace(/ (?:aur )?(?:phir uske baad|uske baad(?: phir)?|phir) /g, " aur ")
+    .split(" aur ")
+    .map((part, i) =>
+      i ? part.replace(/^(?:uske |phir )?(?:maine )?/, "") : part,
+    );
+  return parsePurchases(parts, hindiPurchase);
+}
+
+function hindiPurchase(clause: string): Clause {
+  const meal = hindiMeal(clause);
+  if (meal) return meal;
+
+  // A metro card top-up belongs to travel. A mobile top-up is separate.
+  const topUp = clause
+    .replace(/\bmetro card\b/g, "metro")
+    .replace(/ (?:karaya|kiya|kiye)(?: hai| tha)?$/, "");
+  const before =
+    /^(₹?[\d०-९.,]+)(?: rupaye)?(?: k[aei])? (metro|mobile)(?: mein| k[aei])? recharge$/.exec(
+      topUp,
+    );
+  const after =
+    /^(metro|mobile)(?: mein| k[aei])? (₹?[\d०-९.,]+)(?: rupaye)?(?: k[aei])? recharge$/.exec(
+      topUp,
+    );
+  const last =
+    /^(metro|mobile)(?: mein| k[aei])? recharge (₹?[\d०-९.,]+)(?: rupaye)?(?: k[aei])?$/.exec(
+      topUp,
+    );
+  const target = before?.[2] ?? after?.[1] ?? last?.[1];
+  const price = before?.[1] ?? after?.[2] ?? last?.[2];
+  if (target && price)
+    return target === "metro"
+      ? item(price, "travel", "metroRecharge")
+      : item(price, "other", "mobileRecharge");
+
+  // Optional possessives and verbs also occur outside meal descriptions.
+  const fuel =
+    /^(₹?[\d०-९.,]+)(?: rupaye)?(?: k[aei])? (petrol|diesel|cng)(?: dalvaya| bharvaya)$/.exec(
+      clause,
+    );
+  if (fuel) return item(fuel[1], "fuel");
+
+  const part = clause
+    .replace(
+      /^([a-z]+) mein (₹?[\d०-९.,]+(?: rupaye)?)( kharch (?:kiye|kiya))?$/,
+      "$2 $1$3",
+    )
+    .replace(/^(₹?[\d०-९.,]+(?: rupaye)?) kharch (?:kiya|kiye)$/, "$1 kharch");
+  const m =
+    /^(₹?[\d०-९.,]+)(?: rupaye)? ([a-z]+)(?: (?:mein )?kharch (?:kiye|kiya))?$/.exec(
+      part,
+    );
+  if (!m) return unsupported;
+  const category = categories.get(m[2]);
+  if (!category || (category === "work" && part.includes("kharch")))
+    return unsupported;
+  return item(m[1], category, itemName(m[2]));
 }
 
 // Explicit language selection keeps the UI, recognition and parsing in sync.
 // Input here is the final transcript only. No audio or network service is used.
 const englishExpenses = new Map<string, Category>([
+  ["biryani", "food"],
   ["dosa", "food"],
   ["idli", "food"],
   ["samosa", "food"],
@@ -604,59 +773,52 @@ function parseEnglish(input: string): ParseResult {
   )
     return { type: "query", field: "net" };
   const body = phrase.replace(/^today /, "").replace(/ today$/, "");
-  const meal =
-    /^(?:i )?(?:ate|had|bought) (?:a |an )?(?:masala )?([a-z]+) for (₹?[\d०-९.,]+)(?: rupees?)?(?: or (₹?[\d०-९.,]+)(?: rupees?)?)?$/.exec(
-      body,
-    );
-  if (meal && englishExpenses.get(meal[1]) === "food")
-    return foodPrice(meal[2], meal[3]);
-  const choice =
-    /^(?:i )?spent (₹?[\d०-९.,]+)(?: rupees?)? on (?:a |an )?(?:masala )?([a-z]+)(?: or (₹?[\d०-९.,]+)(?: rupees?)?)?$/.exec(
-      body,
-    );
-  if (choice && englishExpenses.get(choice[2]) === "food")
-    return foodPrice(choice[1], choice[3]);
   const amount = amountOnly(body);
   if (amount) return amount;
-  const parts = body.split(" and ");
-  if (parts.length > 4) return { type: "clarify", reason: "limit" };
-  const lines: Line[] = [];
-  for (const part of parts) {
-    const earned = /^(?:i )?earned (₹?[\d०-९.,]+)(?: rupees?)?$/.exec(part);
-    const spent =
-      /^(?:(?:i )?spent )?(₹?[\d०-९.,]+)(?: rupees?)? (?:on )?([a-z]+)$/.exec(
-        part,
-      );
-    const plainExpense = /^(?:i )?spent (₹?[\d०-९.,]+)(?: rupees?)?$/.exec(
+  return parsePurchases(
+    body.replace(/ (?:and )?then /g, " and ").split(" and "),
+    englishPurchase,
+  );
+}
+
+function englishPurchase(part: string): Clause {
+  const meal =
+    /^(?:i )?(?:ate|had|bought) (?:a |an )?(?:masala )?([a-z]+) for (₹?[\d०-९.,]+)(?: rupees?)?(?: or (₹?[\d०-९.,]+)(?: rupees?)?)?$/.exec(
       part,
     );
-    const expenseCategory = spent && englishExpenses.get(spent[2]);
-    if (!earned && !plainExpense && !expenseCategory)
-      return { type: "clarify", reason: "unsupported" };
-    try {
-      if (earned)
-        lines.push({
-          kind: "income",
-          category: "work",
-          amountPaise: toPaise(earned[1]),
-        });
-      else if (plainExpense)
-        lines.push({
-          kind: "expense",
-          category: "other",
-          amountPaise: toPaise(plainExpense[1]),
-        });
-      else if (spent && expenseCategory)
-        lines.push({
-          kind: "expense",
-          category: expenseCategory,
-          amountPaise: toPaise(spent[1]),
-        });
-    } catch {
-      return { type: "clarify", reason: "amount" };
-    }
-  }
-  return { type: "draft", lines };
+  if (meal && englishExpenses.get(meal[1]) === "food")
+    return foodPrice(meal[1], meal[2], meal[3]);
+  const choice =
+    /^(?:i )?spent (₹?[\d०-९.,]+)(?: rupees?)? on (?:a |an )?(?:masala )?([a-z]+) or (₹?[\d०-९.,]+)(?: rupees?)?$/.exec(
+      part,
+    );
+  if (choice && englishExpenses.get(choice[2]) === "food")
+    return foodPrice(choice[2], choice[1], choice[3]);
+  const topUp =
+    /^(?:i )?recharged (?:my |the )?(metro(?: card)?|mobile|phone) (?:for |with )?(₹?[\d०-९.,]+)(?: rupees?)?$/.exec(
+      part,
+    );
+  const recharge =
+    /^(?:(?:i )?spent )?(₹?[\d०-९.,]+)(?: rupees?)? (?:on )?(?:a |my )?(metro(?: card)?|mobile|phone) recharge$/.exec(
+      part,
+    );
+  const target = topUp?.[1] ?? recharge?.[2];
+  const price = topUp?.[2] ?? recharge?.[1];
+  if (target && price)
+    return target.startsWith("metro")
+      ? item(price, "travel", "metroRecharge")
+      : item(price, "other", "mobileRecharge");
+  const earned = /^(?:i )?earned (₹?[\d०-९.,]+)(?: rupees?)?$/.exec(part);
+  if (earned) return item(earned[1], "work");
+  const plainExpense = /^(?:i )?spent (₹?[\d०-९.,]+)(?: rupees?)?$/.exec(part);
+  if (plainExpense) return item(plainExpense[1], "other");
+  const spent =
+    /^(?:(?:i )?spent )?(₹?[\d०-९.,]+)(?: rupees?)? (?:on )?(?:a |an )?(?:masala )?([a-z]+)$/.exec(
+      part,
+    );
+  const category = spent && englishExpenses.get(spent[2]);
+  if (!spent || !category) return unsupported;
+  return item(spent[1], category, itemName(spent[2]));
 }
 
 export function parseFinal(input: string, locale: Locale): ParseResult {
@@ -666,7 +828,7 @@ export function parseFinal(input: string, locale: Locale): ParseResult {
   if (result.type !== "clarify" || result.reason !== "unsupported")
     return result;
   // Chrome can return Hindi words in either script with the English UI.
-  // Keep the selected language for questions and multi-entry commands.
+  // Keep the selected language for questions and mixed income/expense batches.
   if (
     locale === "en-IN" &&
     /\p{Script=Devanagari}|\b(?:aa?j|mainey?|mene|rup\w+|rs|paa?nch|sau|kama\w*|kharch\w*|khaya|khayi|ka|ki|ke)\b/iu.test(
@@ -677,7 +839,9 @@ export function parseFinal(input: string, locale: Locale): ParseResult {
     if (
       hindi.type === "chooseKind" ||
       hindi.type === "chooseAmount" ||
-      (hindi.type === "draft" && hindi.lines.length === 1)
+      (hindi.type === "draft" &&
+        (hindi.lines.length === 1 ||
+          hindi.lines.every((line) => line.kind === "expense")))
     )
       return hindi;
   }
@@ -687,8 +851,9 @@ export function parseFinal(input: string, locale: Locale): ParseResult {
       english.type === "chooseKind" ||
       english.type === "chooseAmount" ||
       (english.type === "draft" &&
-        english.lines.length === 1 &&
-        english.lines[0].category === "food")
+        (english.lines.length === 1
+          ? english.lines[0].category === "food"
+          : english.lines.every((line) => line.kind === "expense")))
     )
       return english;
   }

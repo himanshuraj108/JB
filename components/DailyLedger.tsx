@@ -631,7 +631,12 @@ function Ledger({
     if (result.type !== "clarify") setNote("");
     if (result.type === "draft") {
       setEntry(null);
-      review({ day: actualDay, source, lines: result.lines });
+      review({
+        day: actualDay,
+        source,
+        lines: result.lines,
+        names: result.names,
+      });
     } else if (result.type === "chooseAmount") {
       go("home");
       setPanel({
@@ -660,7 +665,9 @@ function Ledger({
           ? "limit"
           : result.reason === "amount"
             ? "invalidAmount"
-            : "unclear";
+            : /[\d०-९][^\d०-९.,]+[\d०-९]/u.test(text)
+              ? "checkItems"
+              : "unclear";
       if (
         source === "tap" &&
         typeof panel === "object" &&

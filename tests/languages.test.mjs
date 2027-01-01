@@ -242,6 +242,93 @@ test("Food phrases retain paise, reject unsafe guesses and keep separate items s
   ]);
 });
 
+const purchases = [
+  { kind: "expense", category: "food", amountPaise: 4500 },
+  { kind: "expense", category: "travel", amountPaise: 40000 },
+  { kind: "expense", category: "food", amountPaise: 3500 },
+];
+test("Spoken Hindi purchases stay separate even if the speaker skips the first connector", () => {
+  for (const text of [
+    "आज मैं ₹45 का डोसा खाया 400 का मेट्रो में रिचार्ज करवाया और उसके ₹35 का बिरयानी खाया",
+    "आज मैंने ४५ रुपये का डोसा खाया, ४०० रुपये का मेट्रो कार्ड रिचार्ज किया और उसके बाद ३५ रुपये की बिरयानी खाई।",
+    "मैंने पैंतालीस का डोसा खाया फिर मेट्रो में चार सौ का रिचार्ज कराया और पैंतीस की बिरयानी ली",
+    "aaj maine 45 ka dosa khaya 400 ka metro me recharge karwaya aur uske baad 35 ki biryani khayi",
+    "आज ₹45 का डोसा खाया ₹400 का मेट्रो रिचार्ज करवाया ₹35 की बिरयानी खाई",
+    "₹45 डोसा\n₹400 मेट्रो रिचार्ज\n₹35 बिरयानी",
+    "45 डोसा 400 मेट्रो 35 बिरयानी",
+    "45 रु. का डोसा खाया. 400 Rs. का मेट्रो रिचार्ज करवाया और 35 रु. की बिरयानी खाई",
+    "45 का डोसा खाया 400 का मेट्रो रिचार्ज कराया और फिर उसके बाद 35 की बिरयानी खाई",
+  ]) {
+    const result = parseFinal(text, hi);
+    assert.deepEqual(result.lines, purchases, text);
+  }
+});
+test("English and Hinglish support a metro top-up between meals", () => {
+  for (const text of [
+    "I had a dosa for 45 rupees, recharged my metro card for 400 and ate biryani for 35",
+    "I spent 45 on dosa 400 on metro recharge and then 35 on biryani",
+    "45 dosa, 400 metro card recharge, 35 biryani",
+    "aaj main 45 ka dosa khaya 400 ka metro mein recharge karvaya aur uske 35 ka biryani khaya",
+  ])
+    assert.deepEqual(parseFinal(text, en).lines, purchases, text);
+});
+test("A recharge keeps its own amount even when the food prices are equal", () => {
+  const lines = parseFinal(
+    "₹30 की चाय पी 1,250.50 का मेट्रो रिचार्ज किया फिर ₹30 की चाय पी",
+    hi,
+  ).lines;
+  assert.deepEqual(
+    lines?.map((r) => [r.category, r.amountPaise]),
+    [
+      ["food", 3000],
+      ["travel", 125050],
+      ["food", 3000],
+    ],
+  );
+  assert.deepEqual(
+    parseFinal("मेट्रो कार्ड में 200 रुपये का रिचार्ज करवाया", hi).lines,
+    [{ kind: "expense", category: "travel", amountPaise: 20000 }],
+  );
+  assert.equal(
+    parseFinal("आज मैंने 300 का मोबाइल रिचार्ज कराया", hi).lines?.[0].category,
+    "other",
+  );
+  assert.deepEqual(
+    parseFinal(
+      "₹40 का डोसा खाया 420 का पेट्रोल भरवाया और फिर उसके बाद ₹25 की चाय पी",
+      hi,
+    ).lines?.map((line) => line.category),
+    ["food", "fuel", "food"],
+  );
+  assert.equal(
+    parseFinal("40 का डोसा खाया 95 रुपए का", hi).type,
+    "chooseAmount",
+  );
+});
+test("No unknown, ambiguous or invalid purchase can be dropped from a spoken list", () => {
+  for (const text of [
+    "आज मैं 45 का डोसा खाया 400 का मेट्रो में रिचार्ज नहीं करवाया और 35 की बिरयानी खाई",
+    "45 का डोसा खाया 400 का उधार दिया और 35 की बिरयानी खाई",
+    "45 का डोसा खाया 400 और 35 की बिरयानी खाई",
+    "45 का डोसा खाया 400 का मेट्रो रिचार्ज किया और उसके",
+    "45 का डोसा खाया 400 का मेट्रो रिचार्ज किया और बिरयानी खाई",
+    "45 का डोसा खाया 400 का मेट्रो रिचार्ज किया और उसके ₹0 की बिरयानी खाई",
+    "45 का डोसा खाया 400 का मेट्रो रिचार्ज किया और उसके ₹35.888 की बिरयानी खाई",
+    "45 का डोसा खाया 400 का मेट्रो रिचार्ज किया और उसके -35 की बिरयानी खाई",
+    "45 का डोसा खाया 400 रुपये का और 35 की बिरयानी खाई",
+    "₹45 का डोसा खाया और 400 का मेट्रो रिचार्ज किया 35 का",
+    "कल मैंने 45 का डोसा खाया 400 का मेट्रो रिचार्ज करवाया",
+    "I had a dosa for 45 and ate biryani for 35 or 50",
+    "I spent 45 on dosa and recharged my metro card for 400 and 35",
+  ])
+    for (const lang of [hi, en])
+      assert.equal(parseFinal(text, lang).type, "clarify", text);
+  const four =
+    "45 का डोसा खाया 400 का मेट्रो रिचार्ज किया 35 की बिरयानी खाई 10 की चाय पी";
+  assert.equal(parseFinal(four, hi).lines?.length, 4);
+  assert.equal(parseFinal(four + " 50 का डोसा खाया", hi).reason, "limit");
+});
+
 test("Amount-only recognition never selects a number from an invalid or incomplete batch", () => {
   for (const lang of [hi, en]) {
     for (const text of [

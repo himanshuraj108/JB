@@ -22,6 +22,7 @@ import {
   type Entry,
   type Category,
   type Line,
+  type ReviewItem,
   type Source,
 } from "@/lib/ledger";
 import {
@@ -39,6 +40,7 @@ import {
 export type Draft = {
   day: string;
   lines: Line[];
+  names?: (ReviewItem | undefined)[];
   source: Source;
   existing?: Entry;
 };
@@ -100,10 +102,14 @@ export function Editor({
         return;
       }
       const lines = [...(form.initial?.lines ?? [])];
+      const names = form.initial?.names?.slice();
+      if (names && (original?.category !== category || original.kind !== kind))
+        names[form.index] = undefined;
       lines[form.index] = { kind, category, amountPaise: n };
       review({
         day,
         lines,
+        names,
         source: form.initial?.source ?? "tap",
         existing: form.initial?.existing,
       });
@@ -324,11 +330,13 @@ export function Review({
   change: (d: Draft) => void;
 }) {
   const { l, t, money, busy, locale, profile, say, update, rows } = useUI();
-  const { lines, day, existing } = draft,
+  const { lines, names, day, existing } = draft,
+    expensesOnly = lines.every((line) => line.kind === "expense"),
     net = sum(lines).net;
   const text = lines
     .map(
-      (r) =>
+      (r, index) =>
+        (names?.[index] ? l(names[index]) + ", " : "") +
         l(r.category) +
         ", " +
         l(r.kind) +
@@ -368,7 +376,7 @@ export function Review({
       {lines.length === 1 ? (
         <div className="single">
           <Badge category={lines[0].category} />
-          <h2>{l(lines[0].category)}</h2>
+          <h2>{l(names?.[0] ?? lines[0].category)}</h2>
           {existing && (
             <p>
               {t("Before", "पहले")} {existing.kind === "income" ? "+" : "−"}
@@ -380,7 +388,10 @@ export function Review({
             {lines[0].kind === "income" ? "+" : "−"}
             {money(lines[0].amountPaise)}
           </strong>
-          <p>{l(lines[0].kind)}</p>
+          <p>
+            {names?.[0] ? l(lines[0].category) + " · " : ""}
+            {l(lines[0].kind)}
+          </p>
           <button
             className="link gap-2"
             disabled={hide}
@@ -396,7 +407,8 @@ export function Review({
             <div className="review-line" key={i}>
               <Row
                 line={line}
-                subtitle={l(line.kind)}
+                title={names?.[i] ? l(names[i]) : undefined}
+                subtitle={names?.[i] ? l(line.category) : l(line.kind)}
                 onClick={hide ? undefined : () => edit(i)}
                 extra={
                   hide ? undefined : <Pencil size={19} className="text-brand" />
@@ -404,17 +416,21 @@ export function Review({
               />
               <Round
                 icon={X}
-                name={l("remove") + " " + l(line.category)}
+                name={l("remove") + " " + l(names?.[i] ?? line.category)}
                 size={17}
                 onClick={() => setRemove(i)}
               />
             </div>
           ))}
           <div className="report-net">
-            <span>{t("Net change", "कुल बचत")}</span>
+            <span>
+              {expensesOnly
+                ? t("Total spent", "कुल खर्च")
+                : t("Net change", "कुल बदलाव")}
+            </span>
             <b>
               {net > 0 ? "+" : ""}
-              {money(net)}
+              {money(expensesOnly ? -net : net)}
             </b>
           </div>
           <p className="text-center mt-5">
@@ -458,13 +474,17 @@ export function Review({
           title={t("Remove from this draft?", "इस सूची से हटाएँ?")}
           close={() => setRemove(null)}
         >
-          <Row line={lines[remove]} />
+          <Row
+            line={lines[remove]}
+            title={names?.[remove] ? l(names[remove]) : undefined}
+          />
           <Action
             tone="red"
             onClick={() => {
               change({
                 ...draft,
                 lines: lines.filter((_, idx) => idx !== remove),
+                names: names?.filter((_, idx) => idx !== remove),
               });
               setRemove(null);
             }}

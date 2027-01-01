@@ -118,7 +118,7 @@ export function Settings({ offlineReady }: { offlineReady: boolean }) {
         </Notice>
       </div>
       <p className="mt-6 text-sm text-center">
-        {l("app")} · {l("version")} 1.3.4
+        {l("app")} · {l("version")} 1.3.5
         {offlineReady && <span className="block mt-1">{l("ready")}</span>}
       </p>
       {erase && (
@@ -257,8 +257,8 @@ export function Help() {
             <h3>{l("review")}</h3>
             <p>
               {t(
-                "Tap the pencil to correct an amount or category. Nothing is recorded until you tap Save.",
-                "रकम या श्रेणी बदलने के लिए पेंसिल दबाएँ। सेव करने पर ही हिसाब जुड़ेगा।",
+                "Say up to four entries at once. Check each amount and category. Tap the pencil to correct a row. Only Save records the entries.",
+                "एक बार में चार तक हिसाब बोलें। हर रकम और श्रेणी जाँचें। बदलने के लिए पेंसिल दबाएँ। सेव करने पर ही हिसाब जुड़ेंगे।",
               )}
             </p>
           </div>

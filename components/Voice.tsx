@@ -253,7 +253,7 @@ export function VoiceError({
   reason: MessageKey;
   heard?: string;
 }) {
-  const { l, t, panel, acceptText, startVoice, manual } = useUI();
+  const { l, t, panel, acceptText, startVoice, manual, note } = useUI();
   const [typed, setTyped] = useState(heard);
   const form = (
     <form
@@ -283,10 +283,15 @@ export function VoiceError({
         close={() => panel(null)}
       >
         <p>
-          {t(
-            "Correct the words or type just the amount. Nothing was saved.",
-            "शब्द सुधारें या सिर्फ़ रकम लिखें। अभी कुछ भी सेव नहीं हुआ।",
-          )}
+          {reason === "checkItems" ||
+          reason === "invalidAmount" ||
+          reason === "limit"
+            ? (note === l(reason) ? "" : l(reason) + " ") +
+              t("Nothing was saved.", "अभी कुछ भी सेव नहीं हुआ।")
+            : t(
+                "Correct the words or type just the amount. Nothing was saved.",
+                "शब्द सुधारें या सिर्फ़ रकम लिखें। अभी कुछ भी सेव नहीं हुआ।",
+              )}
         </p>
         {form}
         <Action className="mt-3" icon={Mic} tone="line" onClick={startVoice}>

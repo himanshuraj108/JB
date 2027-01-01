@@ -2,7 +2,7 @@
 
 JebBoli · जेब बोली
 
-**Version 1.3.4** · English and Hindi · India
+**Version 1.3.5** · English and Hindi · India
 
 JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
 
@@ -60,9 +60,12 @@ Open [http://localhost:3000](http://localhost:3000). Install through Chrome, lau
 
 “रात में 120 रुपये का डोसा खाया” बोलने पर खाना श्रेणी में खर्च दिखेगा। एक ही चीज़ की दो कीमतें सुनाई दें तो सही रकम चुनें या दूसरी रकम भरें। हिसाब जाँचने के बाद ही **सेव करें** दबाएँ।
 
+“45 का डोसा खाया 400 का मेट्रो रिचार्ज करवाया और फिर 35 की बिरयानी खाई” बोलकर देखें। तीनों खर्च और कुल ₹480 जाँचें। पेंसिल से किसी भी हिसाब को बदल सकते हैं। एक बार में चार तक हिसाब जोड़ सकते हैं।
+
 ## Voice and privacy
 
 - “I had a dosa for 120 rupees” opens a Food expense for review. If two prices are recognised for a single meal, choose the right one, enter a different amount or correct the words. Only Save writes an entry.
+- Try “45 on dosa, 400 on metro recharge and 35 on biryani”. When a pause or comma is missing, the app looks for a single complete reading of up to four entries. An unclear part keeps the entire list open for correction. Review shows recognised item names and a total for expense lists. The ledger stores the category and amount for each purchase, without these temporary names or the transcript.
 - Try “I spent 50 rupees on tea”, “I earned 500, spent 100 on vegetables and 50 on petrol”, “How much did I spend today?” or “How much is left today?” Recognition accepts a limited set of phrases. A query never creates an entry.
 - Say “aaj maine 500 rupye”, “आज मैंने पाँच सौ रुपये” or just “500”. Choose Income or Expense, check the amount and tap Save. The category starts as Other and can be changed during review. If the browser sends unclear or unfinished words, you can correct them before review. The app clears the correction field when you leave it or put the app in the background.
 - Recognition uses the browser’s speech service after consent. The browser may send audio to its provider. The app never saves the recording or raw transcript. Dynamic readout and sample playback need an installed local voice for the selected language.

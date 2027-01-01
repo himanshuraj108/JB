@@ -293,11 +293,13 @@ export function Badge({ category }: { category: Category }) {
 }
 export function Row({
   line,
+  title,
   onClick,
   subtitle,
   extra,
 }: {
   line: Line;
+  title?: string;
   onClick?: () => void;
   subtitle?: string;
   extra?: ReactNode;
@@ -307,7 +309,7 @@ export function Row({
     <>
       <Badge category={line.category} />
       <span className="row-copy">
-        <b>{l(line.category)}</b>
+        <b>{title ?? l(line.category)}</b>
         {subtitle && <small>{subtitle}</small>}
       </span>
       <strong className={"cash " + line.kind}>
