@@ -54,6 +54,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 html {
+  color-scheme: only light;
   font-family: Inter, Devanagari, system-ui, sans-serif;
   color: var(--ink);
   background: #fff;
@@ -231,6 +232,24 @@ small {
   }
   .red:hover {
     background: #fff1f1;
+  }
+}
+.opening {
+  background: transparent;
+  color: var(--muted);
+  text-align: center;
+  padding-top: calc(var(--top) + 1rem);
+}
+/* Offer feedback only on slow launches. This never delays the app. */
+.opening [role="status"] {
+  animation: reveal-loading-status 1.2s step-end;
+}
+@keyframes reveal-loading-status {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 .loading-page {

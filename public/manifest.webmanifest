@@ -43,7 +43,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icons/mark-maskable-512.png",
+      "src": "/icons/mark-android-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

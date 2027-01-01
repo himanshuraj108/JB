@@ -2,7 +2,7 @@
 
 JebBoli · जेब बोली
 
-**Version 1.3.2** · English and Hindi · India
+**Version 1.3.3** · English and Hindi · India
 
 JebBoli keeps the original Daily Ledger database and version 1 JSON backup format. Use the same browser profile and site address after upgrading to keep access to existing records. Export a backup before changing devices or hosting domains.
 
@@ -16,6 +16,8 @@ Share [jebboli.vercel.app](https://jebboli.vercel.app/) for the first 100 users.
 2. Tap **Install app** or **ऐप इंस्टॉल करें** when Chrome offers installation. Otherwise **How to install** or **इंस्टॉल कैसे करें** shows device-specific steps. A late Chrome offer replaces the guide automatically. On an iPhone or iPad use **Share → Add to Home Screen** and enable **Open as Web App** when available.
 3. On Android, select **Install**. If the only choice is **Create shortcut**, cancel and return to the guide. Chrome may take a moment to finish installing. Check **Settings → Apps** for JebBoli. The site checks for its own installed web app when Chrome supports detection. A browser shortcut alone does not appear in that list.
 4. Launch JebBoli from the home screen or apps list. The first launch asks for the ledger language. Switch the installation instructions between English and हिंदी using the language button.
+
+JebBoli uses the system launch screen and opens the ledger without repeating the logo. Standard icons have transparent margins. The Android adaptive icon has a white background to match the launch screen. Existing installations may keep the old icon until [Chrome updates the installed app](https://web.dev/articles/manifest-updates). Keep your site data because it contains your ledger.
 
 The Android browser controls whether it can install a WebAPK. [Chrome can fall back to a shortcut](https://web.dev/learn/pwa/installation/#shortcuts) if its packaging service is unavailable. The [appinstalled event can arrive before installation completes](https://web.dev/learn/pwa/detection/). This build distinguishes that event from a positive installed-app check. The app manifest includes English and Hindi sample previews for Chrome’s install dialog.
 

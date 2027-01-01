@@ -638,6 +638,60 @@ test("The launch check works with blocked local storage and ignores fullscreen t
   }
 });
 
+test("An installed launch never inserts a second logo before the first screen or a saved dashboard", async () => {
+  await unmount();
+  display.matches = true;
+  const added = [];
+  const observer = new window.MutationObserver((records) => {
+    for (const record of records)
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement) added.push(node);
+      }
+  });
+  observer.observe(el("#root"), { childList: true });
+  try {
+    for (const destination of [".welcome", ".shell"]) {
+      added.length = 0;
+      await mount();
+      const firstScreen = added.findIndex((node) => node.matches(destination));
+      assert.ok(firstScreen > 0, destination);
+      for (const node of added.slice(0, firstScreen)) {
+        assert.ok(node.matches('main[aria-busy="true"]'));
+        assert.ok(node.querySelector('[role="status"]'));
+        assert.equal(node.querySelector("img,svg,picture"), null);
+      }
+      assert.ok(el(destination));
+      assert.equal(el(".opening, .install-start"), null);
+      if (destination === ".welcome") {
+        await press("हिंदी");
+        await unmount();
+      }
+    }
+    assert.ok(el(".dashboard"));
+    assert.equal(document.documentElement.lang, "hi-IN");
+  } finally {
+    observer.disconnect();
+  }
+});
+
+test("A blocked launch keeps the retry action and does not replay the splash", async (t) => {
+  const failOnce = t.mock.method(
+    IDBDatabase.prototype,
+    "transaction",
+    () => {
+      throw new Error("BLOCKED");
+    },
+    { times: 1 },
+  );
+  await setStandalone();
+  assert.match(el('[role="alert"]').textContent, /Close the other tabs/);
+  assert.match(page(), /बाकी टैब बंद करें/);
+  assert.equal(el("main img"), null);
+  failOnce.mock.restore();
+  await press("Retry · फिर कोशिश करें");
+  assert.ok(el(".welcome"));
+});
+
 test("The ledger stays private in a browser tab and persists in the same installed profile", async () => {
   await setStandalone();
   await press("English");

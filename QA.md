@@ -1,4 +1,14 @@
-# JebBoli 1.3.2 verification
+# JebBoli 1.3.3 verification
+
+1 January 2027 · Node.js 24.24.0
+
+`NEXT_DEPLOYMENT_ID=dpl_TestProduction npm run check` passed with 98 application tests and 11 export tests.
+
+- Simulated standalone launches reach the language chooser or the saved Hindi dashboard without inserting a second logo. A blocked database still shows both languages and allows retry.
+- The exported launch document uses the light color scheme and has no logo or image preload. The standard icons keep their transparent margins. The Android adaptive icon matches the white launch background. The artwork fits inside the safe circle and matches the previous logo pixel for pixel when composited on white.
+- A physical Android launch still needs verification. After Chrome refreshes the installed icon, close the app fully and open it from the launcher with the phone in dark mode. Check for a single system splash with no black patch around the logo, then repeat offline.
+
+## Previous verification for 1.3.2
 
 31 December 2026 · Node.js 24.24.0
 

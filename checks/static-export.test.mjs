@@ -169,28 +169,47 @@ test("Chrome install metadata refers to one app with phone previews and correctl
   assert.equal(ratios.size, 1);
 });
 
-test("Launcher images are transparent and both original logo variants ship offline", () => {
+test("The launch document has no app-drawn splash or logo preload", () => {
+  assert.match(html, /<meta name="color-scheme" content="only light"/);
+  assert.match(html, /<main[^>]*aria-busy="true"[^>]*>[^]*?role="status"/);
+  assert.doesNotMatch(html, /<img\b|<link[^>]+rel="preload"[^>]+as="image"/);
+});
+
+test("Standard icons keep transparency and the Android adaptive background matches the splash", () => {
   for (const path of ["icons/ledger.svg", "icons/ledger-light.svg"]) {
     assert.ok(worker.includes("/" + path));
     assert.doesNotMatch(read(path), /<(rect|text)\b/);
   }
   const manifest = JSON.parse(read("manifest.webmanifest"));
-  for (const src of [
-    ...manifest.icons.map((i) => i.src),
-    "/icons/mark-180.png",
+  assert.equal(manifest.background_color, "#FFFFFF");
+  for (const { src, purpose } of [
+    ...manifest.icons,
+    { src: "/icons/mark-180.png", purpose: "any" },
   ]) {
+    assert.ok(worker.includes(src), src);
     const png = readFileSync(new URL(src.slice(1), dist));
     assert.equal(png[24], 8);
-    assert.equal(png[25], 6); // RGBA
+    const adaptive = purpose === "maskable";
+    assert.equal(png[25], adaptive ? 2 : 6, src); // RGB or RGBA
     const blocks = [];
     for (let pos = 8; pos < png.length;) {
       const size = png.readUInt32BE(pos);
-      if (png.toString("ascii", pos + 4, pos + 8) === "IDAT")
-        blocks.push(png.subarray(pos + 8, pos + 8 + size));
+      const type = png.toString("ascii", pos + 4, pos + 8);
+      if (adaptive) assert.notEqual(type, "tRNS", src);
+      if (type === "IDAT") blocks.push(png.subarray(pos + 8, pos + 8 + size));
       pos += 12 + size;
     }
-    // The first pixel has no neighbours, so every PNG filter preserves its alpha.
-    assert.equal(inflateSync(Buffer.concat(blocks))[4], 0, src);
+    // No neighbours precede pixel (0,0), so every PNG filter preserves it.
+    const pixels = inflateSync(Buffer.concat(blocks));
+    if (adaptive) {
+      assert.equal(
+        "#" + pixels.toString("hex", 1, 4).toUpperCase(),
+        manifest.background_color,
+        src,
+      );
+    } else {
+      assert.equal(pixels[4], 0, src);
+    }
   }
 });
 

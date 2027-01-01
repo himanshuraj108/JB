@@ -112,14 +112,20 @@ function Navigation({ active }: { active: Screen }) {
     </nav>
   );
 }
+// The installed PWA already has a system splash. Don't replay the logo
+// while checking the display mode or opening the local database.
+function Opening({ locale }: { locale: Locale }) {
+  return (
+    <main className="opening" aria-busy="true" lang={locale}>
+      <span role="status">{label(locale, "loading")}</span>
+    </main>
+  );
+}
+
 export default function DailyLedger() {
   const installation = useInstallation();
   if (installation.view === "checking")
-    return (
-      <main className="loading-page" aria-busy="true">
-        <Mark size={80} alt="JebBoli · जेब बोली" />
-      </main>
-    );
+    return <Opening locale={installation.welcomeLocale} />;
   if (installation.view !== "standalone")
     return (
       <InstallWelcome installation={installation} target={installation.view} />
@@ -676,23 +682,19 @@ function Ledger({
       voiceFailure("noMic");
     }
   }
-  if (failure || !data)
+  if (failure) {
+    const message = failure === "blocked" ? "blocked" : "noStorage";
     return (
       <main className="loading-page">
-        <Mark size={80} alt="JebBoli · जेब बोली" />
-        {failure && (
-          <>
-            <h1>
-              {label("en-IN", failure === "blocked" ? "blocked" : "noStorage")}
-            </h1>
-            <p lang="hi-IN">
-              {label("hi-IN", failure === "blocked" ? "blocked" : "noStorage")}
-            </p>
-            <Action onClick={() => load(true)}>Retry · फिर कोशिश करें</Action>
-          </>
-        )}
+        <div role="alert" className="space-y-3">
+          <h1>{label("en-IN", message)}</h1>
+          <p lang="hi-IN">{label("hi-IN", message)}</p>
+        </div>
+        <Action onClick={() => load(true)}>Retry · फिर कोशिश करें</Action>
       </main>
     );
+  }
+  if (!data) return <Opening locale={defaultLocale} />;
   const ui: LedgerUI = {
     ...data,
     locale,

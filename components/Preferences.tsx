@@ -118,7 +118,7 @@ export function Settings({ offlineReady }: { offlineReady: boolean }) {
         </Notice>
       </div>
       <p className="mt-6 text-sm text-center">
-        {l("app")} · {l("version")} 1.3.2
+        {l("app")} · {l("version")} 1.3.3
         {offlineReady && <span className="block mt-1">{l("ready")}</span>}
       </p>
       {erase && (
